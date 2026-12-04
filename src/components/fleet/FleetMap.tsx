@@ -43,8 +43,11 @@ const COVER_TEXT: Record<string, string> = {
   insured: "Insured", expiring: "Cover expiring soon", expired: "Cover expired", uninsured: "No cover on record", cancelled: "Cover cancelled",
 };
 
-export function FleetMap({ initial, poll = true, height = 560, focusId, showList = true }: {
-  initial: MapVehicle[]; poll?: boolean; height?: number; focusId?: string; showList?: boolean;
+export function FleetMap({ initial, renderedAt, poll = true, height = 560, focusId, showList = true }: {
+  initial: MapVehicle[];
+  /** Server render time (ISO). The first render uses it so server and browser agree ("5 min ago"). */
+  renderedAt: string;
+  poll?: boolean; height?: number; focusId?: string; showList?: boolean;
 }) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<LeafletMap | null>(null);
@@ -55,7 +58,7 @@ export function FleetMap({ initial, poll = true, height = 560, focusId, showList
   const [vehicles, setVehicles] = useState(initial);
   const [updated, setUpdated] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(() => Date.parse(renderedAt));
 
   const located = useMemo(() => vehicles.filter((v) => v.lat != null && v.lng != null), [vehicles]);
   const counts = useMemo(() => {

@@ -50,7 +50,7 @@ export async function MapSection() {
   return (
     <div className="space-y-4">
       <SectionIntro text="Last reported position of every vehicle you are responsible for, on the map of Kenya. Positions come from the tracking provider and refresh every 30 seconds. Click a vehicle for its details." />
-      <Card><FleetMap initial={active.map(toMapVehicle)} /></Card>
+      <Card><FleetMap initial={active.map(toMapVehicle)} renderedAt={new Date().toISOString()} /></Card>
     </div>
   );
 }

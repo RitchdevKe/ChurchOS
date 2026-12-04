@@ -115,7 +115,7 @@ export default async function VehiclePage({ params }: { params: Promise<{ id: st
         <Card title="Location">
           {v.lat != null ? (
             <>
-              <FleetMap initial={[toMapVehicle(v)]} poll={false} height={300} focusId={v.id} showList={false} />
+              <FleetMap initial={[toMapVehicle(v)]} renderedAt={new Date().toISOString()} poll={false} height={300} focusId={v.id} showList={false} />
               <p className="mt-2 text-xs text-ink/60">Last fix {fmtDateTime(v.position_at, ctx.tenant.timezone)}{v.speed_kph != null && ` · ${Math.round(Number(v.speed_kph))} km/h`}</p>
             </>
           ) : <p className="text-sm text-ink/70">{can(p, "fleet.tracking.view") ? "No position received yet." : "Location is visible only to roles with the tracking permission."}</p>}
