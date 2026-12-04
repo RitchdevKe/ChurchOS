@@ -7,8 +7,8 @@ export type FieldDef = {
   placeholder?: string; options?: { value: string; label: string }[]; pattern?: string; hint?: string;
 };
 export type IntegrationDef = {
-  kind: "mpesa" | "bank_feed" | "sms" | "email" | "whatsapp";
-  label: string; category: "payments" | "messaging"; description: string; fields: FieldDef[]; secretsHint: string;
+  kind: "mpesa" | "bank_feed" | "sms" | "email" | "whatsapp" | "vehicle_tracking";
+  label: string; category: "payments" | "messaging" | "tracking"; description: string; fields: FieldDef[]; secretsHint: string;
 };
 
 export const INTEGRATIONS: IntegrationDef[] = [
@@ -60,6 +60,18 @@ export const INTEGRATIONS: IntegrationDef[] = [
     fields: [
       { key: "business_phone", label: "Business phone number", type: "text", pattern: "^\+?[0-9 ]{9,15}$", placeholder: "+254 ..." },
       { key: "business_account_id", label: "Business account ID", type: "text" },
+    ],
+  },
+  {
+    kind: "vehicle_tracking", label: "Vehicle tracking", category: "tracking",
+    description: "GPS positions pushed by the tracking provider to POST /api/fleet/positions, matched to vehicles by device ID. Shown on the Fleet live map.",
+    secretsHint: "The inbound key the provider sends as a Bearer token (this build resolves env://NAME references)",
+    fields: [
+      { key: "provider", label: "Provider", type: "text", placeholder: "e.g. your tracking company" },
+      { key: "expected_interval_minutes", label: "Expected reporting interval (minutes)", type: "number", pattern: "^[0-9]{1,4}$", placeholder: "5",
+        hint: "Vehicles silent for much longer are flagged offline." },
+      { key: "position_retention_days", label: "Keep positions for (days)", type: "number", pattern: "^[0-9]{1,4}$", placeholder: "180",
+        hint: "Location reveals where a named custodian has been: keep only as long as needed (Data Protection Act)." },
     ],
   },
 ];

@@ -1,5 +1,6 @@
 /**
- * The 10 Church OS modules: fixed names and order (blueprint §4).
+ * The Church OS modules in fixed order: the blueprint's ten (§4) plus
+ * Fleet & Logistics, added at the Diocese's request after Operations.
  *
  * Each module has about five submodules (sidebar entries). Each submodule
  * groups related features, shown as tabs on its page. Blueprint feature
@@ -34,7 +35,7 @@ export const MODULES: ModuleDef[] = [
       f("entities", "Financial entities", 1, true), f("legal-owners", "Legal owners", 1, true),
       f("funds", "Funds", 1, true), f("banks", "Bank accounts", 2)] },
     { slug: "assets", label: "Assets & property", features: [
-      f("assets", "Assets", 4), f("vehicles", "Vehicles", 4), f("properties", "Land & buildings", 4)] },
+      f("assets", "Assets", 4), f("properties", "Land & buildings", 4)] },
     { slug: "institutions", label: "Institutions", features: [
       f("register", "Institution register", 4), f("relationships", "Owner, sponsor & operator", 4)] },
     { slug: "partners", label: "Suppliers & donors", features: [
@@ -84,15 +85,29 @@ export const MODULES: ModuleDef[] = [
   { id: "operations", slug: "operations", label: "Operations", icon: "Building2", permPrefix: "operations", subs: [
     { slug: "assets", label: "Assets & property", features: [
       f("assets", "Asset lifecycle", 4), f("property", "Property & leases", 4)] },
-    { slug: "fleet", label: "Fleet", features: [
-      f("vehicles", "Vehicles & drivers", 4), f("trips", "Trips", 4), f("fuel", "Fuel", 4),
-      f("maintenance", "Servicing", 4), f("insurance", "Insurance", 4)] },
     { slug: "facilities", label: "Facilities & maintenance", features: [
       f("requests", "Requests & work orders", 4), f("preventive", "Preventive schedule", 4)] },
     { slug: "inventory", label: "Stores & inventory", features: [
       f("stock", "Stock", 4), f("movements", "Movements", 4), f("counts", "Stock counts", 4)] },
     { slug: "institutions", label: "Institutions", features: [
       f("profiles", "Profiles", 4), f("indicators", "Indicators & compliance", 4)] },
+  ]},
+
+  // Fleet & Logistics: the diocese controls the register, custody, insurance and
+  // disposal; parishes use the vehicles. Live positions come from a tracking API.
+  { id: "fleet", slug: "fleet", label: "Fleet & Logistics", icon: "Truck", permPrefix: "fleet", subs: [
+    { slug: "", label: "Fleet", permission: "fleet.vehicle.view",
+      blurb: "Every vehicle, where it is now, who holds it, what it is worth and whether it is insured.", features: [
+      f("map", "Live map", 4, true), f("vehicles", "Vehicles", 4, true), f("valuations", "Valuations", 4, true),
+      f("custody", "Custody", 4, true), f("tracking", "Tracking devices", 4, true)] },
+    { slug: "insurance", label: "Insurance", permission: "fleet.insurance.view",
+      blurb: "Cover status, renewals priced from the latest valuation, claims from accident to settlement, and premium rates.", features: [
+      f("overview", "Overview", 4, true), f("policies", "Policies", 4, true), f("renewals", "Renewals & premiums", 4, true),
+      f("claims", "Claims", 4, true), f("rates", "Premium rates", 4, true)] },
+    { slug: "logistics", label: "Trips & logistics", features: [
+      f("requests", "Trip requests", 4), f("trips", "Trip log", 4), f("drivers", "Drivers & licences", 4)] },
+    { slug: "upkeep", label: "Fuel & servicing", features: [
+      f("fuel", "Fuel", 4), f("servicing", "Servicing", 4), f("inspection", "Inspection & licensing", 4)] },
   ]},
 
   { id: "hr_payroll", slug: "hr-payroll", label: "HR & Payroll", icon: "Users", permPrefix: "hr_payroll", subs: [
@@ -155,7 +170,7 @@ export const MODULES: ModuleDef[] = [
       f("approvals", "Approval thresholds", 1, true), f("statutory", "Statutory rates", 1, true), f("numbering", "Document numbering", 1, true)] },
     { slug: "integrations", label: "Integrations", permission: "settings.integration.view",
       blurb: "Payment, bank and messaging connections. Secrets stay in the secrets manager; only references are stored here.", features: [
-      f("payments", "Payments & banks", 1, true), f("messaging", "Messaging", 1, true)] },
+      f("payments", "Payments & banks", 1, true), f("messaging", "Messaging", 1, true), f("tracking", "Vehicle tracking", 4, true)] },
     { slug: "audit", label: "Audit trail", permission: "settings.audit.view",
       blurb: "Append-only, hash-chained record of sign-ins, changes, approvals and exports.", features: [
       f("trail", "Audit trail", 1, true), f("findings", "Findings & actions", 7)] },

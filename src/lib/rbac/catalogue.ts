@@ -74,7 +74,19 @@ export const PERMISSIONS: PermDef[] = [
   p("accounting.period.configure", "Close / reopen periods"),
 
   p("operations.asset.view", "View assets and properties"),
-  p("operations.fleet.view", "View fleet"),
+  p("fleet.vehicle.view", "View the fleet register and vehicle details"),
+  p("fleet.vehicle.create", "Register vehicles and update vehicle details"),
+  p("fleet.custody.create", "Transfer a vehicle's custody (unit and person)"),
+  p("fleet.valuation.create", "Record vehicle valuations"),
+  // Live location reveals where a named custodian is: personal data, so not in blanket view sets.
+  p("fleet.tracking.view", "View live vehicle locations and position history", true),
+  p("fleet.tracking.configure", "Link tracking devices to vehicles"),
+  p("fleet.insurance.view", "View insurance policies, renewals and claims"),
+  p("fleet.insurance.create", "Record insurance policies and renewals"),
+  p("fleet.insurance.configure", "Draft premium rate versions"),
+  p("fleet.insurance.approve", "Approve or reject premium rate versions (not your own)"),
+  p("fleet.claim.create", "Report insurance claims and record their progress"),
+  p("fleet.claim.approve", "Accept an insurer's settlement offer (not the reporter)"),
   p("hr_payroll.personnel.view", "View HR & payroll", true),
   p("communications.message.view", "View communications"),
   p("reports.report.view", "Run reports within scope"),
@@ -125,7 +137,8 @@ export const ROLES: RoleDef[] = [
     // Visibility over parishes does NOT include verifying parish collections.
     permissions: [...ALL_VIEW, "finance.allocation_rule.configure", "finance.remittance.verify",
       "finance.budget.create", "finance.collection.export", "reports.report.export",
-      "expenditure.request.create", "settings.policy.approve"],
+      "expenditure.request.create", "settings.policy.approve",
+      "fleet.insurance.approve", "fleet.claim.approve"],
   },
   {
     code: "diocesan_accountant", name: "Diocesan Accountant",
@@ -149,7 +162,8 @@ export const ROLES: RoleDef[] = [
     permissions: ["dashboard.dashboard.view", "registration.org_unit.view", "registration.governance.view",
       "registration.fund.view", "registration.financial_entity.view", "finance.collection.view",
       "finance.remittance.view", "finance.remittance.approve", "finance.budget.view", "finance.budget.approve",
-      "expenditure.request.view", "expenditure.request.approve", "accounting.journal.view", "reports.report.view"],
+      "expenditure.request.view", "expenditure.request.approve", "accounting.journal.view", "reports.report.view",
+      "fleet.vehicle.view", "fleet.insurance.view", "fleet.claim.create"],
   },
   {
     code: "parish_financial_administrator", name: "Parish Financial Administrator",
@@ -179,16 +193,22 @@ export const ROLES: RoleDef[] = [
   },
   {
     code: "parish_fleet_officer", name: "Parish Fleet / Operations Officer",
-    description: "Fuel, maintenance, trips and asset operation within the assigned parish.",
-    requiresMfa: false,
-    permissions: ["dashboard.dashboard.view", "operations.fleet.view", "operations.asset.view"],
+    description: "Day-to-day use of the parish's vehicles: tracking, reporting incidents and claims. Fuel, trips and servicing follow in Phase 4.",
+    // Live location of named people is sensitive personal data: MFA required.
+    requiresMfa: true,
+    permissions: ["dashboard.dashboard.view", "operations.asset.view", "fleet.vehicle.view", "fleet.tracking.view",
+      "fleet.insurance.view", "fleet.claim.create"],
   },
   {
     code: "diocesan_fleet_officer", name: "Diocesan Fleet / Asset Officer",
     description: "Diocesan-controlled acquisition, insurance, disposal and portfolio oversight.",
-    requiresMfa: false,
-    permissions: ["dashboard.dashboard.view", "operations.fleet.view", "operations.asset.view",
-      "registration.legal_entity.view"],
+    requiresMfa: true,
+    // Diocese controls the register, acquisition, custody, insurance and disposal (blueprint fleet split).
+    // Accepting a claim settlement is left to finance (maker-checker).
+    permissions: ["dashboard.dashboard.view", "operations.asset.view", "registration.legal_entity.view",
+      "registration.org_unit.view", "fleet.vehicle.view", "fleet.vehicle.create", "fleet.custody.create",
+      "fleet.valuation.create", "fleet.tracking.view", "fleet.tracking.configure", "fleet.insurance.view",
+      "fleet.insurance.create", "fleet.insurance.configure", "fleet.claim.create"],
   },
   {
     code: "hr_payroll_officer", name: "HR / Payroll Officer",

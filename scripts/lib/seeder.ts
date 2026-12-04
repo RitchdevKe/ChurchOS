@@ -42,6 +42,188 @@ async function seedRoles(sql: Sql, tenantId: string) {
 
 type UnitSpec = { key: string; kind: string; name: string; code: string; parent?: string; from?: string };
 
+/** YYYY-MM-DD, `days` from today (negative = past). */
+export const day = (days: number) => new Date(Date.now() + days * 86400_000).toISOString().slice(0, 10);
+const kesMinor = (kes: number) => String(kes * 100);
+
+/**
+ * Fleet & Logistics demo data (all fictional: plates, insurers, people).
+ * Dates are relative to today so the demo always shows one policy expiring
+ * soon, one expired, an open claim and a settled one.
+ * ASSUMPTION: premium rates and levies are DEMO values, flagged "to verify";
+ * a Diocese must enter its insurer's quotation and the current levy notice.
+ */
+export async function seedFleet(t: Sql, s: {
+  T1: string; u1: Record<string, string>; fes: Record<string, string>; trustees: string; smJuridic: string;
+  r1: Record<string, string>; users1: Record<string, string>; pBishop: string; pPriestSJ: string;
+  user: (tenantId: string, email: string, name: string, personId?: string | null) => Promise<string>;
+  person: (tenantId: string, name: string, category: string, title?: string | null) => Promise<string>;
+  assign: (tenantId: string, userId: string, roleId: string, scope: { tenant: true } | { unit: string; descendants?: boolean }) => Promise<string>;
+}) {
+  const { T1, u1, fes, users1 } = s;
+  const pFleet = await s.person(T1, "Peter Kamau", "lay");
+  const pFleetSJ = await s.person(T1, "Lucy Wairimu", "lay");
+  const pPriestHF = await s.person(T1, "Michael Njoroge", "clergy", "Fr.");
+  const pCatechist = await s.person(T1, "Joseph Gitau", "lay");
+  users1.fleet = await s.user(T1, "fleet@mwangaza.demo", "Peter Kamau", pFleet);
+  users1.fleetSJ = await s.user(T1, "fleet.stjoseph@mwangaza.demo", "Lucy Wairimu", pFleetSJ);
+  await s.assign(T1, users1.fleet, s.r1.diocesan_fleet_officer, { tenant: true });
+  await s.assign(T1, users1.fleetSJ, s.r1.parish_fleet_officer, { unit: u1.stJoseph });
+
+  type Spec = {
+    key: string; reg: string; make: string; model: string; body: string; fuel: string; cc: number | null; seats: number; usage: string;
+    yom: number; bought: string; price: number; owner: string; fe: string; unit: string; person: string | null; device: string | null;
+    status?: string; disposed?: string; valuation?: { on: string; kes: number; valuer: string };
+  };
+  const specs: Spec[] = [
+    { key: "prado", reg: "KDA 482M", make: "Toyota", model: "Land Cruiser Prado", body: "suv", fuel: "diesel", cc: 2800, seats: 7, usage: "private",
+      yom: 2019, bought: "2019-06-15", price: 7_800_000, owner: s.trustees, fe: fes.curia, unit: u1.dio, person: s.pBishop, device: "TRK-1001",
+      valuation: { on: day(-320), kes: 5_400_000, valuer: "Demo Valuers Ltd" } },
+    { key: "hilux", reg: "KCZ 115T", make: "Toyota", model: "Hilux Double Cab", body: "double_cab", fuel: "diesel", cc: 2400, seats: 5, usage: "private",
+      yom: 2017, bought: "2017-09-01", price: 4_200_000, owner: s.trustees, fe: fes.stJoseph, unit: u1.stJoseph, person: s.pPriestSJ, device: "TRK-1002",
+      valuation: { on: day(-25), kes: 2_350_000, valuer: "Demo Valuers Ltd" } },
+    { key: "hiace", reg: "KDE 903Q", make: "Toyota", model: "Hiace", body: "minibus", fuel: "diesel", cc: 2800, seats: 14, usage: "commercial",
+      yom: 2021, bought: "2021-02-10", price: 3_900_000, owner: s.trustees, fe: fes.holyFamily, unit: u1.holyFamily, person: pPriestHF, device: "TRK-1003",
+      valuation: { on: day(-300), kes: 3_100_000, valuer: "Demo Valuers Ltd" } },
+    { key: "pajero", reg: "KCX 260B", make: "Mitsubishi", model: "Pajero", body: "suv", fuel: "diesel", cc: 3200, seats: 7, usage: "private",
+      yom: 2016, bought: "2016-11-20", price: 4_600_000, owner: s.smJuridic, fe: fes.stMonica, unit: u1.holyFamily, person: null, device: "TRK-1004",
+      valuation: { on: day(-540), kes: 1_650_000, valuer: "Demo Valuers Ltd" } },
+    { key: "bike", reg: "KMFA 345C", make: "Honda", model: "XR150L", body: "motorcycle", fuel: "petrol", cc: 150, seats: 2, usage: "private",
+      yom: 2022, bought: "2022-04-05", price: 260_000, owner: s.trustees, fe: fes.stJoseph, unit: u1.kambi, person: pCatechist, device: null },
+    { key: "xtrail", reg: "KBZ 771H", make: "Nissan", model: "X-Trail", body: "suv", fuel: "petrol", cc: 2000, seats: 5, usage: "private",
+      yom: 2012, bought: "2013-01-15", price: 3_100_000, owner: s.trustees, fe: fes.curia, unit: u1.curiaFin, person: null, device: null,
+      status: "disposed", disposed: day(-95) },
+  ];
+  const ids: Record<string, string> = {};
+  for (const v of specs) {
+    const [row] = await t<{ id: string }[]>`
+      INSERT INTO vehicles (tenant_id, registration_no, make, model, body_type, fuel_type, engine_cc, seats, usage_class, year_of_manufacture,
+                            purchase_date, purchase_value_minor, supplier, legal_owner_id, financial_entity_id, tracker_device_id, status,
+                            disposed_on, chassis_no, created_by, updated_by)
+      VALUES (${T1}, ${v.reg}, ${v.make}, ${v.model}, ${v.body}, ${v.fuel}, ${v.cc}, ${v.seats}, ${v.usage}, ${v.yom}, ${v.bought},
+              ${kesMinor(v.price)}, 'Demo Motors (fictional)', ${v.owner}, ${v.fe}, ${v.device}, ${v.status ?? "active"}, ${v.disposed ?? null},
+              ${"DEMO" + v.reg.replace(/ /g, "") + "X"}, ${users1.fleet}, ${users1.fleet})
+      RETURNING id`;
+    ids[v.key] = row.id;
+    await t`INSERT INTO vehicle_custodians (tenant_id, vehicle_id, org_unit_id, person_id, valid_from, reason, created_by)
+            VALUES (${T1}, ${row.id}, ${v.unit}, ${v.person}, ${v.bought}, 'Initial registration', ${users1.fleet})`;
+    await t`INSERT INTO vehicle_valuations (tenant_id, vehicle_id, valuation_date, value_minor, method, reference, created_by)
+            VALUES (${T1}, ${row.id}, ${v.bought}, ${kesMinor(v.price)}, 'purchase_price', 'Purchase price', ${users1.fleet})`;
+    if (v.valuation) {
+      await t`INSERT INTO vehicle_valuations (tenant_id, vehicle_id, valuation_date, value_minor, method, valuer, reference, created_by)
+              VALUES (${T1}, ${row.id}, ${v.valuation.on}, ${kesMinor(v.valuation.kes)}, 'valuer_report', ${v.valuation.valuer},
+                      ${"DEMO/VAL/" + v.reg.replace(/ /g, "")}, ${users1.fleet})`;
+    }
+  }
+  // History: the Pajero moved from Holy Family to St. Monica (custody kept separate from legal owner).
+  await t`UPDATE vehicle_custodians SET valid_to = ${"2023-07-01"} WHERE vehicle_id = ${ids.pajero}`;
+  await t`INSERT INTO vehicle_custodians (tenant_id, vehicle_id, org_unit_id, person_id, valid_from, reason, created_by)
+          VALUES (${T1}, ${ids.pajero}, ${u1.stMonica}, NULL, '2023-07-01', 'Demo: reassigned to St. Monica as a pool vehicle', ${users1.fleet})`;
+
+  // Policies (fictional insurers). Each total = basic + extensions + levies + stamp duty.
+  const policy = async (key: string, o: { insurer: string; no: string; cover: string; usage: string; si: number | null; basic: number; ext: number;
+    exts: string[]; start: string; end: string; excess?: number }) => {
+    const levies = Math.round((o.basic + o.ext) * 0.0045);
+    const [r] = await t<{ id: string }[]>`
+      INSERT INTO insurance_policies (tenant_id, vehicle_id, insurer, broker, policy_number, cover_type, usage_class, sum_insured_minor,
+                                      basic_premium_minor, extensions_minor, levies_minor, stamp_duty_minor, excess_minor, extensions,
+                                      start_date, end_date, certificate_number, created_by)
+      VALUES (${T1}, ${ids[key]}, ${o.insurer}, 'Demo Insurance Brokers', ${o.no}, ${o.cover}, ${o.usage}, ${o.si == null ? null : kesMinor(o.si)},
+              ${kesMinor(o.basic)}, ${kesMinor(o.ext)}, ${kesMinor(levies)}, ${kesMinor(40)}, ${o.excess == null ? null : kesMinor(o.excess)}, ${o.exts},
+              ${o.start}, ${o.end}, ${"DEMO-C" + o.no.slice(-5)}, ${users1.fleet})
+      RETURNING id`;
+    return r.id;
+  };
+  const umoja = "Umoja General Insurance (demo)", baraka = "Baraka Assurance (demo)";
+  const pradoPol = await policy("prado", { insurer: umoja, no: "UGI/MV/2026/04411", cover: "comprehensive", usage: "private", si: 5_400_000,
+    basic: 216_000, ext: 16_500, exts: ["pvt", "excess_protector", "loss_of_use"], start: day(-280), end: day(84), excess: 50_000 });
+  const hiluxPol = await policy("hilux", { insurer: baraka, no: "BAR/PMV/2025/11872", cover: "comprehensive", usage: "private", si: 2_000_000,
+    basic: 80_000, ext: 5_000, exts: ["pvt", "excess_protector"], start: day(-344), end: day(20), excess: 20_000 });
+  await policy("hiace", { insurer: umoja, no: "UGI/CV/2025/09022", cover: "comprehensive", usage: "commercial", si: 3_200_000,
+    basic: 144_000, ext: 8_000, exts: ["pvt", "excess_protector"], start: day(-375), end: day(-11), excess: 40_000 });
+  await policy("pajero", { insurer: baraka, no: "BAR/PMV/2026/02210", cover: "comprehensive", usage: "private", si: 1_800_000,
+    basic: 72_000, ext: 4_500, exts: ["pvt"], start: day(-150), end: day(214), excess: 20_000 });
+  await policy("bike", { insurer: baraka, no: "BAR/TPO/2026/07719", cover: "tpo", usage: "private", si: null,
+    basic: 3_500, ext: 0, exts: [], start: day(-60), end: day(304) });
+
+  // Claims: an open own-damage claim (awaiting a second person to accept the offer) and a settled windscreen claim.
+  const claim = async (o: { no: string; key: string; pol: string; type: string; at: string; loc: string; desc: string; status: string; docs: string[];
+    estimate: number; assessed?: number; offer?: number; settled?: number; abstract?: string; events: [string | null, string, number | null, string, string][] }) => {
+    const accepted = ["accepted", "settled"].includes(o.status);
+    const [r] = await t<{ id: string }[]>`
+      INSERT INTO insurance_claims (tenant_id, claim_no, vehicle_id, policy_id, incident_type, incident_at, location, description, driver_name,
+                                    police_station, police_abstract_no, insurer_claim_ref, estimate_minor, assessed_minor, offer_minor, excess_minor,
+                                    settled_minor, documents, status, reported_by, reported_at, accepted_by, accepted_at)
+      VALUES (${T1}, ${o.no}, ${ids[o.key]}, ${o.pol}, ${o.type}, ${o.at}, ${o.loc}, ${o.desc}, 'Fr. John Mutua',
+              ${o.abstract ? "Murang'a Police Station" : null}, ${o.abstract ?? null}, ${"DEMO-CLM-" + o.no.slice(-4)},
+              ${kesMinor(o.estimate)}, ${o.assessed ? kesMinor(o.assessed) : null}, ${o.offer ? kesMinor(o.offer) : null},
+              ${o.offer ? kesMinor(20_000) : null}, ${o.settled ? kesMinor(o.settled) : null}, ${o.docs}, ${o.status},
+              ${users1.fleetSJ}, ${o.at}, ${accepted ? users1.dfa : null}, ${accepted ? o.at : null})
+      RETURNING id`;
+    for (const [from, to, amt, note, at] of o.events) {
+      const actor = to === "accepted" ? users1.dfa : users1.fleetSJ;
+      await t`INSERT INTO claim_events (tenant_id, claim_id, from_status, to_status, amount_minor, note, actor_user_id, occurred_at)
+              VALUES (${T1}, ${r.id}, ${from}, ${to}, ${amt == null ? null : kesMinor(amt)}, ${note}, ${actor}, ${at})`;
+    }
+  };
+  const y40 = day(-40).slice(0, 4), y120 = day(-120).slice(0, 4);
+  await claim({ no: `CLM-${y40}-${y40 === y120 ? "0002" : "0001"}`, key: "hilux", pol: hiluxPol, type: "own_damage", at: day(-40) + "T09:30:00+03:00",
+    loc: "Murang'a-Kenol road, near Makuyu", desc: "Rear-ended at a junction by a matatu. Tailgate and rear bumper damaged; no injuries.",
+    status: "offer_received", abstract: "OB 14/2026", estimate: 210_000, assessed: 192_000, offer: 185_000,
+    docs: ["claim_form", "police_abstract", "driving_licence", "logbook", "photos", "repair_estimate", "assessor_report"],
+    events: [[null, "reported", 210_000, "Reported by the parish fleet officer.", day(-40) + "T12:00:00+03:00"],
+             ["reported", "submitted", null, "Claim form and police abstract sent to the insurer.", day(-38) + "T10:00:00+03:00"],
+             ["submitted", "assessed", 192_000, "Insurer's assessor inspected the vehicle.", day(-30) + "T15:00:00+03:00"],
+             ["assessed", "offer_received", 185_000, "Offer after KES 20,000 excess. Awaiting acceptance by finance.", day(-24) + "T11:00:00+03:00"]] });
+  await claim({ no: `CLM-${y120}-0001`, key: "prado", pol: pradoPol, type: "windscreen",
+    at: day(-120) + "T07:45:00+03:00", loc: "Thika Superhighway", desc: "Windscreen cracked by a stone from a lorry.",
+    status: "settled", estimate: 45_000, offer: 38_000, settled: 38_000, docs: ["claim_form", "driving_licence", "logbook", "photos", "repair_estimate", "discharge_voucher"],
+    events: [[null, "reported", 45_000, "Reported.", day(-120) + "T09:00:00+03:00"],
+             ["reported", "submitted", null, "Sent to insurer.", day(-119) + "T09:00:00+03:00"],
+             ["submitted", "offer_received", 38_000, "Insurer approved replacement at an approved glass centre.", day(-115) + "T09:00:00+03:00"],
+             ["offer_received", "accepted", 38_000, "Accepted; discharge voucher signed.", day(-114) + "T09:00:00+03:00"],
+             ["accepted", "settled", 38_000, "Paid directly to the glass centre.", day(-108) + "T09:00:00+03:00"]] });
+
+  // Positions: a short trail per tracked vehicle around Murang'a County.
+  const trails: [string, [number, number], [number, number], number, boolean][] = [
+    ["prado", [-0.7210, 37.1526], [-0.7212, 37.1530], 0, false],      // parked at the Curia, Murang'a town
+    ["hilux", [-0.8800, 37.1200], [-0.8090, 37.1310], 3, true],       // driving north towards Kenol
+    ["hiace", [-0.7270, 36.9640], [-0.7269, 36.9641], 25, false],     // parked at Kangema
+    ["pajero", [-0.6600, 37.2000], [-0.6667, 37.2083], 3 * 24 * 60, false], // silent for 3 days near Sagana
+  ];
+  for (const [key, from, to, agoMin, moving] of trails) {
+    for (let i = 0; i < 10; i++) {
+      const f = i / 9;
+      const at = new Date(Date.now() - (agoMin + (9 - i) * 4) * 60_000);
+      await t`INSERT INTO vehicle_positions (tenant_id, vehicle_id, recorded_at, lat, lng, speed_kph, heading, ignition, source)
+              VALUES (${T1}, ${ids[key]}, ${at}, ${(from[0] + (to[0] - from[0]) * f).toFixed(6)}, ${(from[1] + (to[1] - from[1]) * f).toFixed(6)},
+                      ${moving ? 45 + (i % 3) * 6 : 0}, ${moving ? 10 : null}, ${moving}, 'seed')`;
+    }
+  }
+
+  // Premium rates (demo values to verify), drafted by the fleet officer and approved by the DFA.
+  const levies = { training_levy_bp: 20, pcf_levy_bp: 25, stamp_duty_minor: kesMinor(40) };
+  const ext = { pvt: { rate_bp: 25, min_minor: kesMinor(2_500), fixed_minor: null },
+                excess_protector: { rate_bp: 25, min_minor: kesMinor(5_000), fixed_minor: null },
+                loss_of_use: { rate_bp: 0, min_minor: null, fixed_minor: kesMinor(3_000) } };
+  const fyStart = `${new Date().getFullYear()}-01-01`;
+  const rate = (code: string, name: string, params: object) => t`
+    INSERT INTO policy_rules (tenant_id, kind, code, name, version, params, valid_from, status, source_reference, notes, created_by, decided_by, decided_at)
+    VALUES (${T1}, 'insurance_rate', ${code}, ${name}, 1, ${t.json(params as never)}, ${fyStart}, 'approved',
+            'DEMO - replace with the insurer''s quotation and the current IRA levy notice', 'Demo values - to verify', ${users1.fleet}, ${users1.dfa}, now())`;
+  await rate("private_comprehensive", "Private · Comprehensive", { usage: "private", cover: "comprehensive", rate_bp: 400, fixed_premium_minor: null,
+    minimum_premium_minor: kesMinor(37_500), extensions: ext, ...levies });
+  await rate("commercial_comprehensive", "Commercial · Comprehensive", { usage: "commercial", cover: "comprehensive", rate_bp: 450, fixed_premium_minor: null,
+    minimum_premium_minor: kesMinor(40_000), extensions: ext, ...levies });
+  await rate("private_tpo", "Private · Third party only", { usage: "private", cover: "tpo", rate_bp: null, fixed_premium_minor: kesMinor(3_500),
+    minimum_premium_minor: null, extensions: {}, ...levies });
+
+  // Tracking connection: only a reference to the key (env://), never the key.
+  await t`INSERT INTO integrations (tenant_id, kind, status, environment, owner_user_id, credential_ref, settings, updated_by)
+          VALUES (${T1}, 'vehicle_tracking', 'active', 'sandbox', ${users1.fleet}, 'env://FLEET_TRACKING_KEY',
+                  ${t.json({ provider: "Demo tracker (fictional)", expected_interval_minutes: "5", position_retention_days: "180" })}, ${users1.fleet})`;
+}
+
 export type SeedResult = {
   tenants: Record<string, { id: string; units: Record<string, string>; fes: Record<string, string>; users: Record<string, string> }>;
 };
@@ -269,6 +451,8 @@ export async function seed(adminUrl: string, opts: { password?: string; admin?: 
       await rule("numbering", "collection_batch", "Collection batches", { prefix: "COL", padding: 5, reset: "yearly", include_unit_code: true });
       await rule("numbering", "receipt", "Receipts", { prefix: "RCT", padding: 6, reset: "yearly", include_unit_code: true });
       await rule("numbering", "journal", "Journals", { prefix: "JNL", padding: 5, reset: "yearly", include_unit_code: false });
+
+      await seedFleet(t, { T1, u1, fes, trustees: trustees.id, smJuridic: smJuridic.id, r1, users1, pBishop, pPriestSJ, user, person, assign });
 
       result.tenants.mwangaza = { id: T1, units: u1, fes, users: users1 };
 

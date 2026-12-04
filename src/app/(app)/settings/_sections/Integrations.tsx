@@ -1,4 +1,4 @@
-import { KeyRound, MessageSquare, Smartphone, Landmark, Mail, Send } from "lucide-react";
+import { KeyRound, MessageSquare, Smartphone, Landmark, Mail, Send, Satellite } from "lucide-react";
 import { requireContext } from "@/lib/auth/session";
 import { withTenant } from "@/lib/db";
 import { can } from "@/lib/rbac/authz";
@@ -15,10 +15,10 @@ type Row = {
 
 const ICONS: Record<string, React.ReactNode> = {
   mpesa: <Smartphone className="h-5 w-5" />, bank_feed: <Landmark className="h-5 w-5" />, sms: <MessageSquare className="h-5 w-5" />,
-  email: <Mail className="h-5 w-5" />, whatsapp: <Send className="h-5 w-5" />,
+  email: <Mail className="h-5 w-5" />, whatsapp: <Send className="h-5 w-5" />, vehicle_tracking: <Satellite className="h-5 w-5" />,
 };
 
-export default async function IntegrationsSection({ category }: { category: "payments" | "messaging" }) {
+export default async function IntegrationsSection({ category }: { category: "payments" | "messaging" | "tracking" }) {
   const ctx = await requireContext();
   if (!can(ctx.principal, "settings.integration.view")) return <NoAccess />;
   const editable = can(ctx.principal, "settings.integration.configure");

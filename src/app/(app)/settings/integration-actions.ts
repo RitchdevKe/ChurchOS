@@ -8,7 +8,7 @@ import { INTEGRATIONS } from "@/lib/integrations";
 import type { ActionResult } from "@/components/ActionForm";
 
 const Base = z.object({
-  kind: z.enum(["mpesa", "bank_feed", "sms", "email", "whatsapp"]),
+  kind: z.enum(["mpesa", "bank_feed", "sms", "email", "whatsapp", "vehicle_tracking"]),
   status: z.enum(["not_configured", "configured", "active", "paused"]),
   environment: z.enum(["sandbox", "production"]),
   ownerUserId: z.string().default(""),

@@ -16,7 +16,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const ctx = await requireContext();
   const p = ctx.principal;
 
-  // All 10 modules are always listed. Ones the user cannot use are shown locked;
+  // Every module is always listed. Ones the user cannot use are shown locked;
   // the pages themselves still enforce permissions on the server.
   const nav: NavModule[] = MODULES.map((m) => {
     const moduleLocked = !canAccessModule(p, m.permPrefix);

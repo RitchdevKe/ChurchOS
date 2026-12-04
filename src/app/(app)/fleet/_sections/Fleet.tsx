@@ -1,0 +1,285 @@
+import Link from "next/link";
+import { MapPinOff } from "lucide-react";
+import { requireContext } from "@/lib/auth/session";
+import { withTenant, type Tx } from "@/lib/db";
+import { can } from "@/lib/rbac/authz";
+import { audit } from "@/lib/audit/log";
+import { loadVehicles, todayIn, custodyUnits, personsList } from "@/lib/fleet/queries";
+import { toMapVehicle } from "@/lib/fleet/map-data";
+import {
+  COVER_STATE, OFFLINE_AFTER_HOURS, VALUATION_METHODS, VEHICLE_STATUS, kes,
+} from "@/lib/fleet/catalog";
+import { STATUS_LABELS } from "@/lib/integrations";
+import { FleetMap } from "@/components/fleet/FleetMap";
+import { ActionForm } from "@/components/ActionForm";
+import { Badge, Card, Field, NoAccess, SectionIntro, Stat, Table, Td, fmtDate, fmtDateTime } from "@/components/ui";
+import { registerVehicle, recordValuation, linkTracker } from "../actions";
+import { Select, VehicleFields, opts } from "./fields";
+
+export const ctxTx = async () => {
+  const ctx = await requireContext();
+  const run = <T,>(fn: (tx: Tx) => Promise<T>) => withTenant({ tenantId: ctx.tenant.id, userId: ctx.user.id }, fn);
+  return { ctx, run, today: todayIn(ctx.tenant.timezone) };
+};
+
+const VehLink = ({ id, reg }: { id: string; reg: string }) =>
+  <Link href={`/fleet/vehicles/${id}`} className="font-black text-ocean underline-offset-2 hover:underline">{reg}</Link>;
+
+// ---------------------------------------------------------------------------
+export async function MapSection() {
+  const { ctx, run, today } = await ctxTx();
+  if (!can(ctx.principal, "fleet.vehicle.view")) return <NoAccess />;
+  if (!can(ctx.principal, "fleet.tracking.view")) {
+    return (
+      <Card>
+        <div className="flex items-start gap-3 text-sm text-ink/80">
+          <MapPinOff className="h-5 w-5 shrink-0 text-ocean" />
+          <p>Live locations show where a named custodian is, so they are visible only to roles with the <strong>tracking</strong> permission.
+            You can still open the <Link href="/fleet?tab=vehicles" className="font-bold text-ocean underline">vehicle register</Link>.</p>
+        </div>
+      </Card>
+    );
+  }
+  const rows = await run(async (tx) => {
+    const r = await loadVehicles(tx, ctx.principal, today, { permission: "fleet.tracking.view" });
+    // Location is personal data: viewing it is audited (blueprint §9).
+    await audit(tx, { action: "fleet.tracking.view", entityType: "vehicle_positions", actorUserId: ctx.user.id, details: { vehicles: r.length } });
+    return r;
+  });
+  const active = rows.filter((v) => !["disposed", "written_off"].includes(v.status));
+  return (
+    <div className="space-y-4">
+      <SectionIntro text="Last reported position of every vehicle you are responsible for, on the map of Kenya. Positions come from the tracking provider and refresh every 30 seconds. Click a vehicle for its details." />
+      <Card><FleetMap initial={active.map(toMapVehicle)} /></Card>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+export async function VehiclesSection() {
+  const { ctx, run, today } = await ctxTx();
+  if (!can(ctx.principal, "fleet.vehicle.view")) return <NoAccess />;
+  const canCreate = can(ctx.principal, "fleet.vehicle.create");
+  const { rows, units, persons, owners, entities } = await run(async (tx) => ({
+    rows: await loadVehicles(tx, ctx.principal, today),
+    units: canCreate ? await custodyUnits(tx) : [],
+    persons: canCreate ? await personsList(tx) : [],
+    owners: canCreate ? await tx<{ id: string; name: string }[]>`SELECT id, name FROM legal_entities WHERE status = 'active' ORDER BY name` : [],
+    entities: canCreate ? await tx<{ id: string; name: string }[]>`SELECT id, name FROM financial_entities WHERE status = 'active' ORDER BY name` : [],
+  }));
+  const inUse = rows.filter((v) => !["disposed", "written_off"].includes(v.status));
+  const fleetValue = inUse.reduce((a, v) => a + BigInt(v.valuation_minor ?? 0), 0n);
+  const attention = inUse.filter((v) => v.cover !== "insured").length;
+
+  return (
+    <div className="space-y-5">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Stat label="Vehicles in use" value={inUse.length} hint={`${rows.length - inUse.length} disposed or written off`} />
+        <Stat label="Current fleet value" value={kes(fleetValue).replace("KES ", "")} hint="KES, latest valuation per vehicle" />
+        <Stat label="Insurance needs action" value={attention} hint="Expiring, expired or no cover" />
+        <Stat label="Open claims" value={inUse.reduce((a, v) => a + v.open_claims, 0)} />
+      </div>
+      <Card title="Vehicle register">
+        <Table head={["Registration", "Vehicle", "Year", "Custodian", "Current value", "Insurance", "Status"]} empty="No vehicles in your scope yet.">
+          {rows.map((v) => (
+            <tr key={v.id}>
+              <Td><VehLink id={v.id} reg={v.registration_no} /></Td>
+              <Td>{v.make} {v.model}</Td>
+              <Td className="tabular-nums">{v.year_of_manufacture}</Td>
+              <Td>{v.custodian_unit ?? "-"}{v.custodian_person && <div className="text-xs text-ink/60">{v.custodian_person}</div>}</Td>
+              <Td className="tabular-nums">{kes(v.valuation_minor)}</Td>
+              <Td><Badge tone={COVER_STATE[v.cover].tone}>{COVER_STATE[v.cover].label}</Badge>
+                {v.policy_end && <div className="text-xs text-ink/60">to {fmtDate(v.policy_end)}</div>}</Td>
+              <Td><Badge tone={VEHICLE_STATUS[v.status].tone}>{VEHICLE_STATUS[v.status].label}</Badge></Td>
+            </tr>
+          ))}
+        </Table>
+      </Card>
+      {canCreate && (
+        <Card title="Register a vehicle">
+          <p className="mb-3 text-sm text-ink/70">Registration records the vehicle&apos;s identity, who holds it and who owns it. Fuel, trips and servicing are recorded separately.
+            A purchase value with a purchase date becomes the first valuation.</p>
+          <ActionForm action={registerVehicle} submitLabel="Register vehicle" className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+            <Field label="Registration number" name="registrationNo" required placeholder="e.g. KDA 123A" />
+            <VehicleFields owners={owners} entities={entities} idPrefix="new-" />
+            <Select label="Custodian unit" name="custodianUnitId" required options={units.map((u) => ({ value: u.id, label: u.name }))} placeholder="Choose..." />
+            <Select label="Custodian person" name="custodianPersonId" options={persons.map((p) => ({ value: p.id, label: p.name }))} placeholder="None (pool vehicle)" />
+            <Field label="Custody from" name="custodySince" type="date" required defaultValue={today} />
+          </ActionForm>
+        </Card>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+export async function ValuationsSection() {
+  const { ctx, run, today } = await ctxTx();
+  if (!can(ctx.principal, "fleet.vehicle.view")) return <NoAccess />;
+  const canValue = can(ctx.principal, "fleet.valuation.create");
+  const { rows, history } = await run(async (tx) => {
+    const rows = await loadVehicles(tx, ctx.principal, today);
+    const ids = rows.map((r) => r.id);
+    const history = await tx<{ id: string; vehicle_id: string; registration_no: string; valuation_date: string; value_minor: string;
+      method: string; valuer: string | null; reference: string | null; by: string | null }[]>`
+      SELECT vv.id, vv.vehicle_id, v.registration_no, vv.valuation_date::text, vv.value_minor::text, vv.method, vv.valuer, vv.reference, u.display_name AS by
+        FROM vehicle_valuations vv JOIN vehicles v ON v.id = vv.vehicle_id LEFT JOIN users u ON u.id = vv.created_by
+       WHERE vv.vehicle_id = ANY(${ids}::uuid[]) ORDER BY vv.valuation_date DESC, vv.created_at DESC LIMIT 50`;
+    return { rows, history };
+  });
+  const stale = (d: string | null) => !d || Date.parse(today) - Date.parse(d) > 365 * 86400_000;
+  return (
+    <div className="space-y-5">
+      <SectionIntro text="Insurers price comprehensive cover on the vehicle's value. Keep a current valuation (at least yearly, usually by an insurer-approved valuer) so the sum insured is neither too low (claims paid only in proportion) nor too high (premium wasted). Valuations are never edited: a correction is a new valuation." />
+      <Card title="Current values">
+        <Table head={["Vehicle", "Purchase", "Latest valuation", "Valued on", "Method", "Change vs purchase"]} empty="No vehicles in your scope.">
+          {rows.map((v) => {
+            const p = v.purchase_value_minor ? BigInt(v.purchase_value_minor) : null;
+            const c = v.valuation_minor ? BigInt(v.valuation_minor) : null;
+            const pct = p && c && p > 0n ? Number(((c - p) * 1000n) / p) / 10 : null;
+            return (
+              <tr key={v.id}>
+                <Td><VehLink id={v.id} reg={v.registration_no} /><div className="text-xs text-ink/60">{v.make} {v.model} · {v.year_of_manufacture}</div></Td>
+                <Td className="tabular-nums">{kes(v.purchase_value_minor)}<div className="text-xs text-ink/60">{fmtDate(v.purchase_date)}</div></Td>
+                <Td className="tabular-nums font-bold">{kes(v.valuation_minor)}</Td>
+                <Td>{fmtDate(v.valuation_date)} {stale(v.valuation_date) && <Badge tone="amber">Due</Badge>}</Td>
+                <Td>{v.valuation_method ? VALUATION_METHODS[v.valuation_method] : "-"}</Td>
+                <Td className="tabular-nums">{pct == null ? "-" : `${pct > 0 ? "+" : ""}${pct}%`}</Td>
+              </tr>
+            );
+          })}
+        </Table>
+      </Card>
+      {canValue && (
+        <Card title="Record a valuation">
+          <ActionForm action={recordValuation} submitLabel="Record valuation" className="grid gap-4 md:grid-cols-3">
+            <Select label="Vehicle" name="vehicleId" required options={rows.map((v) => ({ value: v.id, label: `${v.registration_no} · ${v.make} ${v.model}` }))} placeholder="Choose..." />
+            <Field label="Valuation date" name="valuationDate" type="date" required defaultValue={today} max={today} />
+            <Field label="Value (KES)" name="value" required inputMode="decimal" />
+            <Select label="Method" name="method" options={opts(VALUATION_METHODS)} defaultValue="valuer_report" />
+            <Field label="Valuer" name="valuer" placeholder="Required for valuer or insurer reports" />
+            <Field label="Report reference" name="reference" />
+          </ActionForm>
+        </Card>
+      )}
+      <Card title="Valuation history">
+        <Table head={["Date", "Vehicle", "Value", "Method", "Valuer / reference", "Recorded by"]} empty="No valuations yet.">
+          {history.map((h) => (
+            <tr key={h.id}>
+              <Td>{fmtDate(h.valuation_date)}</Td>
+              <Td><VehLink id={h.vehicle_id} reg={h.registration_no} /></Td>
+              <Td className="tabular-nums">{kes(h.value_minor)}</Td>
+              <Td>{VALUATION_METHODS[h.method]}</Td>
+              <Td>{h.valuer ?? "-"}{h.reference && <div className="text-xs text-ink/60">{h.reference}</div>}</Td>
+              <Td>{h.by ?? "-"}</Td>
+            </tr>
+          ))}
+        </Table>
+      </Card>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+export async function CustodySection() {
+  const { ctx, run, today } = await ctxTx();
+  if (!can(ctx.principal, "fleet.vehicle.view")) return <NoAccess />;
+  const { rows, transfers } = await run(async (tx) => {
+    const rows = await loadVehicles(tx, ctx.principal, today);
+    const transfers = await tx<{ id: string; vehicle_id: string; registration_no: string; unit: string; person: string | null;
+      valid_from: string; valid_to: string | null; reason: string; by: string | null }[]>`
+      SELECT c.id, c.vehicle_id, v.registration_no, ou.name AS unit, trim(coalesce(p.title || ' ', '') || p.full_name) AS person,
+             c.valid_from::text, c.valid_to::text, c.reason, u.display_name AS by
+        FROM vehicle_custodians c JOIN vehicles v ON v.id = c.vehicle_id JOIN org_units ou ON ou.id = c.org_unit_id
+        LEFT JOIN persons p ON p.id = c.person_id LEFT JOIN users u ON u.id = c.created_by
+       WHERE c.vehicle_id = ANY(${rows.map((r) => r.id)}::uuid[]) ORDER BY c.valid_from DESC, c.created_at DESC LIMIT 60`;
+    return { rows, transfers };
+  });
+  return (
+    <div className="space-y-5">
+      <SectionIntro text="Custody is who holds and uses a vehicle: a unit (parish, office) and, where assigned, a person. It is separate from the legal owner on the logbook and from whose books carry it. Transfers close the old custody and open a new one, so history is kept. Open a vehicle to transfer it." />
+      <Card title="Who holds each vehicle">
+        <Table head={["Vehicle", "Unit", "Person", "Since", "Legal owner", "Books"]} empty="No vehicles in your scope.">
+          {rows.map((v) => (
+            <tr key={v.id}>
+              <Td><VehLink id={v.id} reg={v.registration_no} /></Td>
+              <Td>{v.custodian_unit ?? "-"}</Td><Td>{v.custodian_person ?? "Pool vehicle"}</Td>
+              <Td>{fmtDate(v.custody_since)}</Td><Td>{v.legal_owner ?? "Not recorded"}</Td><Td>{v.financial_entity ?? "Not recorded"}</Td>
+            </tr>
+          ))}
+        </Table>
+      </Card>
+      <Card title="Custody history">
+        <Table head={["Vehicle", "Unit", "Person", "From", "To", "Reason", "Recorded by"]} empty="No custody records.">
+          {transfers.map((t) => (
+            <tr key={t.id}>
+              <Td><VehLink id={t.vehicle_id} reg={t.registration_no} /></Td><Td>{t.unit}</Td><Td>{t.person ?? "-"}</Td>
+              <Td>{fmtDate(t.valid_from)}</Td><Td>{t.valid_to ? fmtDate(t.valid_to) : <Badge tone="mint">Current</Badge>}</Td>
+              <Td className="max-w-xs">{t.reason}</Td><Td>{t.by ?? "-"}</Td>
+            </tr>
+          ))}
+        </Table>
+      </Card>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+export async function TrackingSection() {
+  const { ctx, run, today } = await ctxTx();
+  if (!can(ctx.principal, "fleet.vehicle.view")) return <NoAccess />;
+  const canTrack = can(ctx.principal, "fleet.tracking.view");
+  const canConfigure = can(ctx.principal, "fleet.tracking.configure");
+  const { rows, integ } = await run(async (tx) => ({
+    rows: await loadVehicles(tx, ctx.principal, today),
+    integ: (await tx<{ status: string; last_success_at: Date | null; last_error: string | null; settings: Record<string, string> }[]>`
+      SELECT status, last_success_at, last_error, settings FROM integrations WHERE kind = 'vehicle_tracking'`)[0],
+  }));
+  const offlineMs = OFFLINE_AFTER_HOURS * 3600_000;
+  const status = integ?.status ?? "not_configured";
+  return (
+    <div className="space-y-5">
+      <Card>
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 className="text-lg font-black text-ocean">Tracking provider</h2>
+          <Badge tone={status === "active" ? "mint" : status === "error" ? "amber" : "grey"}>{STATUS_LABELS[status]}</Badge>
+          {integ?.settings?.provider && <span className="text-sm text-ink/70">{integ.settings.provider}</span>}
+          <span className="text-sm text-ink/70">Last batch received: {integ?.last_success_at ? fmtDateTime(integ.last_success_at, ctx.tenant.timezone) : "never"}</span>
+          {can(ctx.principal, "settings.integration.view") && (
+            <Link href="/settings/integrations?tab=tracking" className="ml-auto text-sm font-bold text-ocean underline">Connection settings</Link>
+          )}
+        </div>
+        <p className="mt-2 text-sm text-ink/70">The provider pushes positions to <code className="rounded bg-ice px-1 font-mono text-xs">POST /api/fleet/positions</code> with
+          the diocese id in <code className="rounded bg-ice px-1 font-mono text-xs">X-ChurchOS-Tenant</code> and its key as a Bearer token. Each position names a
+          device ID; link each device to its vehicle below.</p>
+        {integ?.last_error && <p className="mt-2 text-sm font-semibold text-amber-800">Last error: {integ.last_error}</p>}
+      </Card>
+      <Card title="Devices">
+        <Table head={["Vehicle", "Custodian", "Device ID", "Last position", "Signal", ...(canConfigure ? ["Link device"] : [])]} empty="No vehicles in your scope.">
+          {rows.map((v) => {
+            const online = v.position_at && Date.now() - new Date(v.position_at).getTime() < offlineMs;
+            return (
+              <tr key={v.id}>
+                <Td><VehLink id={v.id} reg={v.registration_no} /></Td>
+                <Td>{v.custodian_unit ?? "-"}</Td>
+                <Td className="font-mono text-xs">{v.tracker_device_id ?? "-"}</Td>
+                <Td>{canTrack ? (v.position_at ? fmtDateTime(v.position_at, ctx.tenant.timezone) : "None") : "Hidden"}</Td>
+                <Td>{!v.tracker_device_id ? <Badge tone="grey">No tracker</Badge> : !canTrack ? "-" : online ? <Badge tone="mint">Online</Badge> : <Badge tone="amber">Offline {OFFLINE_AFTER_HOURS}h+</Badge>}</Td>
+                {canConfigure && (
+                  <Td>
+                    <ActionForm action={linkTracker.bind(null, v.id)} submitLabel="Save" resetOnSuccess={false} className="flex flex-wrap items-center gap-2"
+                      submitClassName="inline-flex items-center rounded-lg bg-ocean px-3 py-1.5 text-xs font-bold text-white hover:bg-ocean-700">
+                      <label className="sr-only" htmlFor={`dev-${v.id}`}>Device ID for {v.registration_no}</label>
+                      <input id={`dev-${v.id}`} name="deviceId" defaultValue={v.tracker_device_id ?? ""} placeholder="Device ID"
+                        className="w-40 rounded-lg border border-ice-200 bg-ice-50 px-2 py-1.5 font-mono text-xs" />
+                    </ActionForm>
+                  </Td>
+                )}
+              </tr>
+            );
+          })}
+        </Table>
+      </Card>
+    </div>
+  );
+}

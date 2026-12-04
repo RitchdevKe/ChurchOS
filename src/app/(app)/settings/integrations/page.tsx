@@ -9,6 +9,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
     <FeaturePage moduleSlug="settings" subSlug="integrations" tab={tab} sections={{
       payments: () => <Integrations category="payments" />,
       messaging: () => <Integrations category="messaging" />,
+      tracking: () => <Integrations category="tracking" />,
     }} />
   );
 }

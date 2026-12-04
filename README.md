@@ -11,7 +11,7 @@ Blueprint v0.1* (4 Dec 2026).
 
 | Area | State |
 |---|---|
-| App shell: 10 modules in fixed order (about 5 submodules each, features as tabs), rounded header and sidebar, brand palette | Built |
+| App shell: 11 modules in fixed order (the blueprint's 10 plus Fleet & Logistics) (about 5 submodules each, features as tabs), rounded header and sidebar, brand palette | Built |
 | Tenants with Postgres row-level security (forced), restricted `churchos_app` DB role | Built |
 | Org hierarchy with effective-dated relationships and history-safe transfers | Built |
 | Legal owners, financial entities and org units kept as separate concepts | Built |
@@ -21,7 +21,8 @@ Blueprint v0.1* (4 Dec 2026).
 | Sign-in (scrypt), sessions (hashed tokens), TOTP MFA for privileged roles | Built |
 | Append-only, hash-chained audit trail with verification | Built |
 | **Settings module, end to end** (below) | Built |
-| Cross-tenant isolation, authorisation and settings tests | Written |
+| **Fleet & Logistics: Fleet and Insurance, end to end** (below) | Built |
+| Cross-tenant isolation, authorisation, settings and fleet tests | Written |
 | Phase 2: collections → verification → allocation → remittance → accounting | Next |
 
 ### Settings (role-based administration)
@@ -35,6 +36,30 @@ Blueprint v0.1* (4 Dec 2026).
 | Rules & rates | Approval thresholds, statutory rates, document numbering | Versioned and effective-dated; a second person must approve (enforced in the database); statutory rates must cite their source |
 | Integrations | M-Pesa, bank feeds, SMS, email, WhatsApp | Only non-secret settings and a secrets-manager reference are stored; secrets are refused |
 | Audit trail | Filters, tamper check, CSV export | Viewing and exporting are themselves audited |
+
+### Fleet & Logistics
+
+| Submodule | Features | Key rules |
+|---|---|---|
+| Fleet | Live map of Kenya, vehicle register and details, valuations, custody, tracking devices | Diocese controls the register, custody and insurance; parishes see only vehicles in their custody. Legal owner, books and custodian are separate fields. Custody, valuations and GPS positions are never rewritten. Live location is sensitive: only fleet roles see it (with MFA), and viewing it is audited |
+| Insurance | Overview, policies, renewals & expected premiums, claims, premium rates | Expected premium = approved rate × latest valuation (minimum premium applies) + extensions + training levy + PCF levy + stamp duty, every line shown. Rates are versioned, cite their source and need a second approver. Policies are cancelled, never edited, and cannot overlap. Whoever reports a claim cannot accept its settlement (enforced in the database) |
+| Trips & logistics, Fuel & servicing | Planned (Phase 4) | |
+
+**Tracking API.** The provider pushes positions to `POST /api/fleet/positions` with the diocese id in
+`X-ChurchOS-Tenant` and `Authorization: Bearer <key>`; body `{ "positions": [{ "device_id", "recorded_at", "lat", "lng",
+"speed_kph", "heading", "ignition" }] }`, at most 500 per call. The key stays out of the database: Settings > Integrations >
+Vehicle tracking stores only `env://FLEET_TRACKING_KEY`, read from `.env`. A repeated device + timestamp is ignored. Map tiles
+default to OpenStreetMap (with attribution); set `NEXT_PUBLIC_MAP_TILE_URL` for production traffic.
+
+**Demo values to verify.** The seeded premium rates (e.g. 4% private comprehensive, minimum KES 37,500), training levy
+(0.2%), PCF levy (0.25%) and stamp duty (KES 40) are placeholders. Replace them with the insurer's quotation and the current
+IRA notices before relying on expected premiums.
+
+An existing demo database can get the fleet demo data without a reset:
+
+```powershell
+npm run db:seed:fleet
+```
 
 ## Stack
 
@@ -112,6 +137,8 @@ isolation. The demo password is set by `SEED_DEMO_PASSWORD` in `.env`, or the de
 | `finance.stjoseph@mwangaza.demo` | Parish Financial Administrator | St. Joseph Parish | Yes |
 | `finance.holyfamily@mwangaza.demo` | Parish Financial Administrator | Holy Family Parish | Yes |
 | `kambi@mwangaza.demo` | Outstation Collection Officer | Kambi Outstation only | No |
+| `fleet@mwangaza.demo` | Diocesan Fleet / Asset Officer | Whole diocese | Yes |
+| `fleet.stjoseph@mwangaza.demo` | Parish Fleet / Operations Officer | St. Joseph Parish (and its outstations) | Yes |
 
 Privileged accounts are asked to set up an authenticator app on first sign-in.
 
