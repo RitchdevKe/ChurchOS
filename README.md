@@ -20,8 +20,21 @@ Blueprint v0.1* (4 Dec 2026).
 | Roles + scope + approval limit + delegation; maker-checker helper | Built |
 | Sign-in (scrypt), sessions (hashed tokens), TOTP MFA for privileged roles | Built |
 | Append-only, hash-chained audit trail with verification | Built |
-| Cross-tenant isolation and authorisation tests | Written |
+| **Settings module, end to end** (below) | Built |
+| Cross-tenant isolation, authorisation and settings tests | Written |
 | Phase 2: collections → verification → allocation → remittance → accounting | Next |
+
+### Settings (role-based administration)
+
+| Submodule | Features | Key rules |
+|---|---|---|
+| Profile | Diocese profile, branding (logo), locale & terminology | Logo: PNG/JPEG/WebP only, type checked from the file bytes, 512 KB max |
+| Roles | Role matrix, assignments, delegations, security & MFA | Nobody can change a role they hold, assign themselves, or delegate to themselves |
+| Permissions | Per-role permissions; per-person restrictions | Access administrators cannot hold money approval rights; privileged roles always require MFA |
+| Widgets | Dashboard panels per role | Display only: data access is still decided by permissions and scope |
+| Rules & rates | Approval thresholds, statutory rates, document numbering | Versioned and effective-dated; a second person must approve (enforced in the database); statutory rates must cite their source |
+| Integrations | M-Pesa, bank feeds, SMS, email, WhatsApp | Only non-secret settings and a secrets-manager reference are stored; secrets are refused |
+| Audit trail | Filters, tamper check, CSV export | Viewing and exporting are themselves audited |
 
 ## Stack
 
@@ -83,9 +96,9 @@ npm test
 
 ## Demo data (fictional)
 
-Two invented dioceses: **Mwangaza (Demo)** and **Tumaini (Demo)**, the second used to prove
+Two dioceses: **Diocese of Murang'a** (with invented parishes, people and figures) and the fictional **Tumaini (Demo)**, the second used to prove
 isolation. The demo password is set by `SEED_DEMO_PASSWORD` in `.env`, or the default in
-`scripts/lib/seeder.ts`. Accounts in Mwangaza:
+`scripts/lib/seeder.ts`. Accounts in Murang'a (sign-in emails still end in `@mwangaza.demo`):
 
 | Email | Role | Scope | MFA |
 |---|---|---|---|

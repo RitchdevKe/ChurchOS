@@ -7,7 +7,7 @@
  * `ready` marks features built so far; others show their planned phase.
  */
 export type Feature = { slug: string; label: string; phase: number; ready?: boolean };
-export type SubModule = { slug: string; label: string; features: Feature[]; permission?: string };
+export type SubModule = { slug: string; label: string; features: Feature[]; permission?: string; blurb?: string };
 export type ModuleDef = { id: string; slug: string; label: string; icon: string; permPrefix: string; subs: SubModule[] };
 
 const f = (slug: string, label: string, phase: number, ready = false): Feature => ({ slug, label, phase, ready });
@@ -134,18 +134,31 @@ export const MODULES: ModuleDef[] = [
       f("saved", "Saved reports", 6), f("scheduled", "Scheduled delivery", 6)] },
   ]},
 
+  // Settings is role-based administration: every page checks its own permission,
+  // and every change is written to the audit trail.
   { id: "settings", slug: "settings", label: "Settings", icon: "Settings", permPrefix: "settings", subs: [
-    { slug: "general", label: "General", permission: "settings.general.view", features: [
-      f("general", "Diocese & locale", 1, true), f("documents", "Documents & numbering", 2), f("subscription", "Subscription", 7)] },
-    { slug: "access", label: "Users & access", permission: "settings.access.view", features: [
-      f("access", "Roles & assignments", 1, true), f("security", "Security & MFA", 7)] },
-    { slug: "workflows", label: "Workflows & policies", features: [
-      f("approvals", "Approval routes", 2), f("finance", "Finance policies", 2), f("accounting", "Accounting", 2),
-      f("operations", "Operations", 4), f("hr", "HR & payroll", 5)] },
-    { slug: "audit", label: "Audit", permission: "settings.audit.view", features: [
+    { slug: "profile", label: "Profile", permission: "settings.general.view",
+      blurb: "Diocese identity, official contacts, branding used on statements and receipts, and locale.", features: [
+      f("profile", "Diocese profile", 1, true), f("branding", "Branding", 1, true), f("locale", "Locale & terminology", 1, true)] },
+    { slug: "roles", label: "Roles", permission: "settings.access.view",
+      blurb: "Roles, who holds them and for which scope, approval limits, delegations and sign-in security.", features: [
+      f("matrix", "Role matrix", 1, true), f("assignments", "Assignments", 1, true),
+      f("delegations", "Delegations", 1, true), f("security", "Security & MFA", 1, true)] },
+    { slug: "permissions", label: "Permissions", permission: "settings.access.view",
+      blurb: "Fine-grained permissions per role, with optional restrictions for an individual user.", features: [
+      f("permissions", "Module permissions", 1, true)] },
+    { slug: "widgets", label: "Widgets", permission: "settings.access.view",
+      blurb: "Which dashboard panels each role sees. Visibility never grants access to data.", features: [
+      f("widgets", "Dashboard widgets", 1, true)] },
+    { slug: "rules", label: "Rules & rates", permission: "settings.policy.view",
+      blurb: "Versioned, effective-dated policies. A new version takes effect only after a second person approves it.", features: [
+      f("approvals", "Approval thresholds", 1, true), f("statutory", "Statutory rates", 1, true), f("numbering", "Document numbering", 1, true)] },
+    { slug: "integrations", label: "Integrations", permission: "settings.integration.view",
+      blurb: "Payment, bank and messaging connections. Secrets stay in the secrets manager; only references are stored here.", features: [
+      f("payments", "Payments & banks", 1, true), f("messaging", "Messaging", 1, true)] },
+    { slug: "audit", label: "Audit trail", permission: "settings.audit.view",
+      blurb: "Append-only, hash-chained record of sign-ins, changes, approvals and exports.", features: [
       f("trail", "Audit trail", 1, true), f("findings", "Findings & actions", 7)] },
-    { slug: "integrations", label: "Integrations", features: [
-      f("mpesa", "M-Pesa", 7), f("banks", "Bank feeds", 7), f("messaging", "SMS, email & WhatsApp", 6)] },
   ]},
 ];
 

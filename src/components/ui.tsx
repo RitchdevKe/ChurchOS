@@ -120,3 +120,28 @@ export function SectionIntro({ text, actions }: { text: string; actions?: React.
     </div>
   );
 }
+
+export const btnGhost =
+  "inline-flex items-center justify-center gap-2 rounded-lg border-2 border-ocean/20 bg-white px-4 py-2 text-sm font-bold text-ocean hover:border-ocean/40 hover:bg-ice disabled:opacity-50";
+export const btnDanger =
+  "inline-flex items-center justify-center gap-2 rounded-lg border-2 border-red-200 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-800 hover:bg-red-100 disabled:opacity-50";
+export const btnMint =
+  "inline-flex items-center justify-center gap-2 rounded-lg border-2 border-mint bg-mint/15 px-3 py-1.5 text-xs font-bold text-ocean-900 hover:bg-mint/30 disabled:opacity-50";
+
+/** Labelled input for settings forms. */
+export function Field({ label, name, hint, className, id, ...rest }: {
+  label: string; name: string; hint?: string; className?: string;
+} & React.InputHTMLAttributes<HTMLInputElement>) {
+  const inputId = id ?? name;
+  return (
+    <div className={className}>
+      <label className={labelCls} htmlFor={inputId}>{label}</label>
+      <input id={inputId} name={name} className={inputCls} {...rest} />
+      {hint && <p className="mt-1 text-xs text-ink/60">{hint}</p>}
+    </div>
+  );
+}
+
+export function ReadOnlyNote({ show }: { show: boolean }) {
+  return show ? <p className="mt-3 text-xs font-semibold text-ink/60">You can view these settings but your role cannot change them.</p> : null;
+}

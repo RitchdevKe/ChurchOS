@@ -6,6 +6,7 @@ import { scopeFor } from "@/lib/rbac/authz";
 import { Badge, Card, Table, Td, fmtDateTime } from "@/components/ui";
 import { Donut, GroupedBars } from "@/components/dashboard/Charts";
 import { kes } from "@/lib/format";
+import { hiddenWidgets } from "@/lib/widgets";
 
 /*
  * Dashboard > Overview.
@@ -100,7 +101,8 @@ export default async function OverviewSection() {
        ORDER BY r.name`;
     const recent = await tx<{ occurred_at: Date; action: string; outcome: string }[]>`
       SELECT occurred_at, action, outcome FROM audit_events WHERE actor_user_id = ${ctx.user.id} ORDER BY id DESC LIMIT 5`;
-    return { counts: Object.fromEntries(counts.map((c) => [c.kind, c.n])) as Record<string, number>,
+    const hidden = await hiddenWidgets(tx, ctx.user.id);
+    return { hidden, counts: Object.fromEntries(counts.map((c) => [c.kind, c.n])) as Record<string, number>,
       funds: Object.fromEntries(funds.map((f) => [f.restriction, f.n])) as Record<string, number>, fe: fe.n, points, roles, recent };
   });
 
@@ -115,6 +117,8 @@ export default async function OverviewSection() {
   // Sample weekly submission state for the real submission points in scope.
   const states = ["verified", "submitted", "verified", "pending", "verified", "returned", "submitted", "verified"] as const;
   const asOf = fmtDateTime(new Date(), ctx.tenant.timezone);
+  // Widget visibility per role (Settings > Widgets). Display only; data stays scoped by permissions.
+  const show = (code: string) => !data.hidden.has(code);
 
   return (
     <div className="space-y-5">
@@ -136,38 +140,38 @@ export default async function OverviewSection() {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Kpi label={L.parish_plural ?? "Parishes"} value={data.counts.parish ?? 0} icon={<Building2 className="h-5 w-5" />} bar="#174A7C">
+        {show("kpi-structure") && <Kpi label={L.parish_plural ?? "Parishes"} value={data.counts.parish ?? 0} icon={<Building2 className="h-5 w-5" />} bar="#174A7C">
           <div className="flex flex-wrap gap-1.5">
             <Chip>{L.outstation_plural ?? "Outstations"}: {data.counts.outstation ?? 0}</Chip>
             <Chip>{L.deanery_plural ?? "Deaneries"}: {data.counts.deanery ?? 0}</Chip>
           </div>
-        </Kpi>
-        <Kpi label="Collections this month" value={kes(thisMonth)} unit="KES" icon={<HandCoins className="h-5 w-5" />} bar="#2FD3A0" sample>
+        </Kpi>}
+        {show("kpi-collections") && <Kpi label="Collections this month" value={kes(thisMonth)} unit="KES" icon={<HandCoins className="h-5 w-5" />} bar="#2FD3A0" sample>
           <div className="flex items-center gap-3">
             <Progress value={(thisMonth / Math.max(thisMonth, lastMonth * 1.1)) * 100} />
             <span className="whitespace-nowrap text-xs font-semibold text-ink/60">{thisMonth >= lastMonth ? "+" : ""}{(((thisMonth - lastMonth) / lastMonth) * 100).toFixed(0)}% vs last month</span>
           </div>
-        </Kpi>
-        <Kpi label="Remittances due" value={kes(368_000)} unit="KES" icon={<Landmark className="h-5 w-5" />} bar="#C98A1E" sample>
+        </Kpi>}
+        {show("kpi-remittances") && <Kpi label="Remittances due" value={kes(368_000)} unit="KES" icon={<Landmark className="h-5 w-5" />} bar="#C98A1E" sample>
           <div className="flex flex-wrap gap-1.5"><Chip>3 parishes</Chip><Chip tone="red">1 overdue</Chip></div>
-        </Kpi>
-        <Kpi label="Awaiting action" value={7} icon={<ClipboardCheck className="h-5 w-5" />} bar="#2F72B8" sample>
+        </Kpi>}
+        {show("kpi-awaiting") && <Kpi label="Awaiting action" value={7} icon={<ClipboardCheck className="h-5 w-5" />} bar="#2F72B8" sample>
           <div className="flex flex-wrap gap-1.5"><Chip>Verify: 4</Chip><Chip>Approve: 2</Chip><Chip>Post: 1</Chip></div>
-        </Kpi>
+        </Kpi>}
       </div>
 
       <div className="grid gap-5 xl:grid-cols-3">
-        <Card title="Collections vs remitted" className="xl:col-span-2" actions={<SampleBadge />}>
+        {show("chart-collections") && (<Card title="Collections vs remitted" className="xl:col-span-2" actions={<SampleBadge />}>
           <GroupedBars data={bars} series={["Collected (KES)", "Remitted to diocese (KES)"]} />
-        </Card>
-        <Card title="Collections by category" actions={<SampleBadge />}>
+        </Card>)}
+        {show("chart-categories") && (<Card title="Collections by category" actions={<SampleBadge />}>
           <Donut data={SAMPLE_CATEGORIES} centreLabel="This month" />
           <p className="mt-3 text-xs text-ink/50">Restricted and special collections keep their purpose and are not subject to general allocation.</p>
-        </Card>
+        </Card>)}
       </div>
 
       <div className="grid gap-5 lg:grid-cols-3">
-        <Card title="Submission status this week" actions={<SampleBadge />}>
+        {show("submissions") && (<Card title="Submission status this week" actions={<SampleBadge />}>
           {data.points.length === 0 ? <p className="text-sm text-ink/60">No submission points in your scope.</p> : (
             <ul className="space-y-2.5">
               {data.points.map((pt, i) => {
@@ -185,9 +189,9 @@ export default async function OverviewSection() {
               })}
             </ul>
           )}
-        </Card>
+        </Card>)}
 
-        <Card title="Fund mix" actions={<Badge tone="mint">Live</Badge>}>
+        {show("fund-mix") && (<Card title="Fund mix" actions={<Badge tone="mint">Live</Badge>}>
           <p className="mb-3 text-xs text-ink/60">{fundTotal} funds across {data.fe} set{data.fe === 1 ? "" : "s"} of books in your scope.</p>
           <div className="space-y-3">
             {([["Unrestricted", "unrestricted", "#2F72B8"], ["Designated", "designated", "#1FA37F"], ["Restricted", "restricted", "#C98A1E"]] as const).map(([lab, key, c]) => (
@@ -199,9 +203,9 @@ export default async function OverviewSection() {
             ))}
           </div>
           <Link href="/registration/financial-structure?tab=funds" className="mt-4 inline-flex items-center gap-1 text-sm font-bold text-ocean hover:underline">Fund registry <ArrowUpRight className="h-3.5 w-3.5" /></Link>
-        </Card>
+        </Card>)}
 
-        <Card title="Priority actions" actions={<SampleBadge />}>
+        {show("priority-actions") && (<Card title="Priority actions" actions={<SampleBadge />}>
           <ul className="space-y-2.5">
             {[
               { level: "Critical", icon: <CircleAlert className="h-3.5 w-3.5" />, cls: "border-red-200 bg-red-50 text-red-700", who: "Parish finance", text: "Remittance overdue 21 days: KES 94,500" },
@@ -218,11 +222,11 @@ export default async function OverviewSection() {
               </li>
             ))}
           </ul>
-        </Card>
+        </Card>)}
       </div>
 
       <div className="grid gap-5 lg:grid-cols-2">
-        <Card title="Your roles and scope" actions={<Badge tone="mint">Live</Badge>}>
+        {show("my-roles") && (<Card title="Your roles and scope" actions={<Badge tone="mint">Live</Badge>}>
           <Table head={["Role", "Scope"]} empty="No roles assigned. Ask your diocesan administrator.">
             {data.roles.map((r, i) => (
               <tr key={i}>
@@ -232,8 +236,8 @@ export default async function OverviewSection() {
             ))}
           </Table>
           <p className="mt-3 text-xs text-ink/60">Seeing a unit does not mean you can edit or approve there. Each action is a separate permission.</p>
-        </Card>
-        <Card title="Your recent activity" actions={<Badge tone="mint">Live</Badge>}>
+        </Card>)}
+        {show("my-activity") && (<Card title="Your recent activity" actions={<Badge tone="mint">Live</Badge>}>
           <Table head={["When", "Action", "Outcome"]}>
             {data.recent.map((e, i) => (
               <tr key={i}>
@@ -243,7 +247,7 @@ export default async function OverviewSection() {
               </tr>
             ))}
           </Table>
-        </Card>
+        </Card>)}
       </div>
     </div>
   );

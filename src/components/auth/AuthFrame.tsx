@@ -19,7 +19,7 @@ export function AuthFrame({ title, subtitle, children }: { title: string; subtit
             <span className="grid h-[78px] w-[78px] place-items-center rounded-full border-2 border-mint/70 bg-ocean-900 shadow-lg shadow-black/30">
               <Logo size={58} round />
             </span>
-            <div className="mt-3 text-xl font-black tracking-[0.28em]">CHURCH <span className="text-mint">OS</span></div>
+            <div className="mt-3 text-xl font-black tracking-[0.28em] text-mint">CHURCH OS</div>
             <div className="text-[10px] font-semibold uppercase tracking-[0.3em] text-ice/60">Diocese · Parish · Outstation</div>
           </div>
 

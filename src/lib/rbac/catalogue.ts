@@ -88,6 +88,9 @@ export const PERMISSIONS: PermDef[] = [
   p("settings.audit.export", "Export audit trail", true),
   p("settings.integration.view", "View integrations"),
   p("settings.integration.configure", "Configure integrations"),
+  p("settings.policy.view", "View approval thresholds, statutory rates and numbering"),
+  p("settings.policy.configure", "Draft new policy rule versions"),
+  p("settings.policy.approve", "Approve or reject policy rule versions (not your own)"),
 ];
 
 const ALL_VIEW = PERMISSIONS.filter((x) => x.code.endsWith(".view") && !x.sensitive).map((x) => x.code);
@@ -107,7 +110,7 @@ export const ROLES: RoleDef[] = [
     description: "Diocesan oversight and reserved approvals as configured by applicable norms.",
     requiresMfa: true,
     permissions: [...ALL_VIEW, "finance.allocation_rule.approve", "finance.budget.approve",
-      "expenditure.request.approve", "registration.org_transfer.approve"],
+      "expenditure.request.approve", "registration.org_transfer.approve", "settings.policy.approve"],
   },
   {
     code: "vicar_general", name: "Vicar General / delegated authority",
@@ -122,7 +125,7 @@ export const ROLES: RoleDef[] = [
     // Visibility over parishes does NOT include verifying parish collections.
     permissions: [...ALL_VIEW, "finance.allocation_rule.configure", "finance.remittance.verify",
       "finance.budget.create", "finance.collection.export", "reports.report.export",
-      "expenditure.request.create"],
+      "expenditure.request.create", "settings.policy.approve"],
   },
   {
     code: "diocesan_accountant", name: "Diocesan Accountant",
@@ -210,7 +213,8 @@ export const ROLES: RoleDef[] = [
     code: "tenant_administrator", name: "Diocesan System Administrator",
     description: "Configures the tenant, registers structure and manages access. No financial approvals.",
     requiresMfa: true,
-    permissions: ["dashboard.dashboard.view", ...ALL("settings."), ...ALL("registration.")
+    // Drafts policy rules but never approves them (segregation of duties).
+    permissions: ["dashboard.dashboard.view", ...ALL("settings.").filter((c) => !c.endsWith(".approve")), ...ALL("registration.")
       .filter((c) => !c.startsWith("registration.person"))],
   },
 ];

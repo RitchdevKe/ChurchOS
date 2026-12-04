@@ -59,7 +59,7 @@ export type AppContext = {
   session: SessionRow;
   principal: Principal;
   user: { id: string; displayName: string; email: string; mfaEnrolled: boolean };
-  tenant: { id: string; name: string; shortCode: string; timezone: string; baseCurrency: string; labels: Record<string, string> };
+  tenant: { id: string; name: string; shortCode: string; timezone: string; baseCurrency: string; labels: Record<string, string>; logoVersion: string | null };
 };
 
 /**
@@ -82,14 +82,16 @@ const loadContext = cache(async (session: SessionRow): Promise<AppContext> => {
     const principal = await loadPrincipal(tx, session.tenant_id, session.user_id);
     const [u] = await tx<{ id: string; display_name: string; email: string; mfa_enrolled_at: Date | null }[]>`
       SELECT id, display_name, email, mfa_enrolled_at FROM users WHERE id = ${session.user_id}`;
-    const [t] = await tx<{ id: string; name: string; short_code: string; timezone: string; base_currency: string; labels: Record<string, string> }[]>`
-      SELECT t.id, t.name, t.short_code, s.timezone, s.base_currency, s.labels
-        FROM tenants t JOIN tenant_settings s ON s.tenant_id = t.id`;
+    const [t] = await tx<{ id: string; name: string; short_code: string; timezone: string; base_currency: string; labels: Record<string, string>; logo_version: string | null }[]>`
+      SELECT t.id, coalesce(p.display_name, t.name) AS name, t.short_code, s.timezone, s.base_currency, s.labels,
+             CASE WHEN p.logo_mime IS NOT NULL THEN extract(epoch FROM p.logo_updated_at)::bigint::text END AS logo_version
+        FROM tenants t JOIN tenant_settings s ON s.tenant_id = t.id
+        LEFT JOIN tenant_profiles p ON p.tenant_id = t.id`;
     return {
       session,
       principal,
       user: { id: u.id, displayName: u.display_name, email: u.email, mfaEnrolled: !!u.mfa_enrolled_at },
-      tenant: { id: t.id, name: t.name, shortCode: t.short_code, timezone: t.timezone, baseCurrency: t.base_currency, labels: t.labels ?? {} },
+      tenant: { id: t.id, name: t.name, shortCode: t.short_code, timezone: t.timezone, baseCurrency: t.base_currency, labels: t.labels ?? {}, logoVersion: t.logo_version },
     };
   });
 });

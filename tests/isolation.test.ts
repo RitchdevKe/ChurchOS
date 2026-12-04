@@ -13,6 +13,7 @@ const TENANT_TABLES = [
   "tenant_settings", "org_units", "org_unit_status_history", "org_unit_relationships", "legal_entities",
   "financial_entities", "org_unit_financial_entities", "funds", "persons", "users", "roles", "role_permissions",
   "role_assignments", "delegations", "appointments", "councils", "council_members", "sessions", "audit_events",
+  "tenant_profiles", "user_permission_denials", "role_widgets", "policy_rules", "integrations",
 ];
 
 let data: SeedResult;

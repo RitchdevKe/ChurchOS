@@ -74,6 +74,7 @@ export async function seed(adminUrl: string, opts: { password?: string; admin?: 
           deanery: "Deanery", deanery_plural: "Deaneries", parish: "Parish", parish_plural: "Parishes",
           outstation: "Outstation", outstation_plural: "Outstations",
         })})`;
+        await t`INSERT INTO tenant_profiles (tenant_id, display_name) VALUES (${row.id}, ${name})`;
         return row.id;
       }
 
@@ -119,10 +120,10 @@ export async function seed(adminUrl: string, opts: { password?: string; admin?: 
         return ra.id;
       }
 
-      // ===================== Tenant 1: Diocese of Mwangaza (demo) =====================
-      const T1 = await tenant("mwangaza-demo", "Diocese of Mwangaza (Demo)");
+      // ===================== Tenant 1: Diocese of Murang'a =====================
+      const T1 = await tenant("mwangaza-demo", "Diocese of Murang'a");
       const u1 = await units(T1, [
-        { key: "dio", kind: "diocese", name: "Diocese of Mwangaza", code: "DIO" },
+        { key: "dio", kind: "diocese", name: "Diocese of Murang'a", code: "DIO" },
         { key: "curiaFin", kind: "department", name: "Curia Finance Office", code: "DEP-FIN", parent: "dio" },
         { key: "central", kind: "deanery", name: "Central Deanery", code: "DEA-C", parent: "dio" },
         { key: "lakeside", kind: "deanery", name: "Lakeside Deanery", code: "DEA-L", parent: "dio" },
@@ -143,7 +144,7 @@ export async function seed(adminUrl: string, opts: { password?: string; admin?: 
       // Legal owners: NOT inferred from the org chart.
       const [trustees] = await t<{ id: string }[]>`
         INSERT INTO legal_entities (tenant_id, name, kind, registration_ref, notes)
-        VALUES (${T1}, 'Registered Trustees of the Diocese of Mwangaza (demo)', 'registered_trustees', 'DEMO-RT-001',
+        VALUES (${T1}, 'Registered Trustees of the Diocese of Murang''a (demo)', 'registered_trustees', 'DEMO-RT-001',
                 'Demo: civil-law holder of diocesan property') RETURNING id`;
       const [smJuridic] = await t<{ id: string }[]>`
         INSERT INTO legal_entities (tenant_id, name, kind, canonical_ref, notes)
@@ -246,6 +247,29 @@ export async function seed(adminUrl: string, opts: { password?: string; admin?: 
               VALUES (${T1}, ${users1.priestSJ}, ${users1.asstSJ}, ${priestRA}, ${now}, ${new Date(now.getTime() + 14 * 86400_000)},
                       'Demo: parish priest on annual retreat')`;
 
+      // Policy rules (Settings > Rules & rates). ASSUMPTION D-08: illustrative
+      // thresholds the Diocese must validate. Drafted by the system admin and
+      // approved by the DFA (maker-checker). No statutory rates are seeded:
+      // they must be entered from the current law, citing their source.
+      const fyStart = `${new Date().getFullYear()}-01-01`;
+      const decided = new Date();
+      const rule = (kind: string, code: string, name: string, params: object) => t`
+        INSERT INTO policy_rules (tenant_id, kind, code, name, version, params, valid_from, status, created_by, decided_by, decided_at, notes)
+        VALUES (${T1}, ${kind}, ${code}, ${name}, 1, ${t.json(params as never)}, ${fyStart}, 'approved',
+                ${users1.admin}, ${users1.dfa}, ${decided}, 'Demo values - to be validated by the Diocese')`;
+      await rule("approval_threshold", "expense_request", "Expense requests", { bands: [
+        { up_to_minor: "5000000", approver_role: "parish_priest", approvals: 1 },
+        { up_to_minor: "50000000", approver_role: "diocesan_financial_administrator", approvals: 1 },
+        { up_to_minor: null, approver_role: "bishop", approvals: 2 },
+      ] });
+      await rule("approval_threshold", "remittance", "Remittance payments", { bands: [
+        { up_to_minor: "10000000", approver_role: "parish_priest", approvals: 1 },
+        { up_to_minor: null, approver_role: "diocesan_financial_administrator", approvals: 2 },
+      ] });
+      await rule("numbering", "collection_batch", "Collection batches", { prefix: "COL", padding: 5, reset: "yearly", include_unit_code: true });
+      await rule("numbering", "receipt", "Receipts", { prefix: "RCT", padding: 6, reset: "yearly", include_unit_code: true });
+      await rule("numbering", "journal", "Journals", { prefix: "JNL", padding: 5, reset: "yearly", include_unit_code: false });
+
       result.tenants.mwangaza = { id: T1, units: u1, fes, users: users1 };
 
       // ===================== Tenant 2: Diocese of Tumaini (demo) =====================
@@ -269,7 +293,7 @@ export async function seed(adminUrl: string, opts: { password?: string; admin?: 
       result.tenants.tumaini = { id: T2, units: u2, fes: { stPaul: feT2.id }, users: users2 };
     });
 
-    log("Seeded demo dioceses: Mwangaza (Demo) and Tumaini (Demo).");
+    log("Seeded demo dioceses: Murang'a and Tumaini (Demo).");
     return result;
   } finally {
     await sql.end();

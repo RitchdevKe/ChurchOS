@@ -13,7 +13,7 @@ export default function ShellPreview() {
   async function noop() { "use server"; }
   return (
     <AppShell nav={nav} user={{ displayName: "Agnes Wanjiru", email: "dfa@mwangaza.demo", initials: "AW" }}
-      tenant={{ name: "Diocese of Mwangaza (Demo)", scopeLabel: "Whole diocese", dateLabel: "04/12/26" }} signOut={noop}>
+      tenant={{ name: "Diocese of Murang'a", scopeLabel: "Whole diocese", dateLabel: "04/12/26" }} signOut={noop}>
       <PageHeader title="Welcome, Agnes" subtitle="Preview of the Church OS shell with sample data." crumbs={[{ label: "Dashboard" }, { label: "Overview" }]} />
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat label="Deaneries" value={2} /><Stat label="Parishes" value={3} /><Stat label="Outstations" value={4} />

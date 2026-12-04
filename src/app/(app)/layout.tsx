@@ -53,7 +53,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <AppShell
       nav={nav}
       user={{ displayName: ctx.user.displayName, email: ctx.user.email, initials: initials(ctx.user.displayName) }}
-      tenant={{ name: ctx.tenant.name, scopeLabel, dateLabel }}
+      tenant={{ name: ctx.tenant.name, scopeLabel, dateLabel, logoUrl: ctx.tenant.logoVersion ? `/api/branding/logo?v=${ctx.tenant.logoVersion}` : null }}
       signOut={signOutAction}
     >
       {children}

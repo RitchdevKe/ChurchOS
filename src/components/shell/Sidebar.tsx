@@ -18,8 +18,8 @@ export function Sidebar({
   if (!open) return null;
 
   return (
-    <aside className="fixed left-0 top-[69px] bottom-0 z-20 flex w-[232px] shrink-0 flex-col overflow-hidden rounded-r-2xl border-2 border-ocean bg-ocean-900 text-ice shadow-xl shadow-ocean/20 lg:sticky lg:bottom-auto lg:h-[calc(100vh-69px)]">
-      <nav aria-label="Modules" className="ocean-scroll flex-1 overflow-y-auto px-2 py-3">
+    <aside className="fixed left-0 top-[69px] bottom-0 z-20 flex w-[232px] shrink-0 flex-col overflow-hidden rounded-r-2xl border-[4px] border-mint bg-ocean-900 text-ice shadow-xl shadow-ocean/20 lg:sticky lg:bottom-auto lg:h-[calc(100vh-69px)]">
+      <nav aria-label="Modules" className="ocean-scroll min-h-0 flex-1 overflow-y-scroll py-3 pl-2 pr-1">
         <ul className="space-y-1">
           {nav.map((m) => {
             const isOpen = expanded === m.id;
@@ -62,7 +62,7 @@ export function Sidebar({
         </ul>
       </nav>
 
-      <div className="flex items-center gap-2.5 border-t-2 border-ocean bg-ocean-950/50 px-3 py-3">
+      <div className="flex items-center gap-2.5 border-t-2 border-mint/60 bg-ocean-950/50 px-3 py-3">
         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-mint text-xs font-extrabold text-ocean-950">{user.initials}</span>
         <div className="min-w-0 flex-1 leading-tight">
           <div className="truncate text-sm font-bold text-white">{user.displayName}</div>

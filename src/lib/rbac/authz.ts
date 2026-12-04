@@ -48,6 +48,9 @@ export async function loadPrincipal(tx: Tx, tenantId: string, userId: string): P
       JOIN role_permissions rp ON rp.role_id = r.id
      WHERE ra.user_id = ${userId}
        AND ra.valid_from <= now() AND (ra.valid_to IS NULL OR ra.valid_to > now())
+       AND NOT EXISTS (SELECT 1 FROM user_permission_denials x
+                        WHERE x.user_id = ${userId} AND x.permission_code = rp.permission_code
+                          AND x.valid_from <= now() AND (x.valid_to IS NULL OR x.valid_to > now()))
     UNION ALL
     SELECT rp.permission_code, ra.scope_type, ra.scope_org_unit_id, ra.scope_financial_entity_id,
            ra.include_descendants, ra.approval_limit_minor::text,
@@ -58,7 +61,10 @@ export async function loadPrincipal(tx: Tx, tenantId: string, userId: string): P
       JOIN role_permissions rp ON rp.role_id = r.id
      WHERE d.delegate_user_id = ${userId}
        AND d.revoked_at IS NULL AND d.valid_from <= now() AND d.valid_to > now()
-       AND ra.valid_from <= now() AND (ra.valid_to IS NULL OR ra.valid_to > now())`;
+       AND ra.valid_from <= now() AND (ra.valid_to IS NULL OR ra.valid_to > now())
+       AND NOT EXISTS (SELECT 1 FROM user_permission_denials x
+                        WHERE x.user_id = ${userId} AND x.permission_code = rp.permission_code
+                          AND x.valid_from <= now() AND (x.valid_to IS NULL OR x.valid_to > now()))`;
 
   // Resolve covered org units once per distinct scope.
   const coverage = new Map<string, Set<string>>();
