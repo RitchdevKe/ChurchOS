@@ -40,7 +40,6 @@ export function FeaturePage({
                   ${current ? "bg-ocean text-white" : "text-ocean/80 hover:bg-ice"}`}>
                 {current && <span className="h-1.5 w-1.5 rounded-full bg-mint" />}
                 {x.label}
-                {!x.ready && <span className={`rounded px-1.5 text-[10px] ${current ? "bg-ocean-800 text-ice/70" : "bg-ice text-ocean/50"}`}>P{x.phase}</span>}
               </Link>
             );
           })}

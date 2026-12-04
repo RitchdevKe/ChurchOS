@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+  <!-- Original illustration for Church OS: a parish church at dusk with people arriving for Mass. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#081D33"/>
+      <stop offset="0.45" stop-color="#123D67"/>
+      <stop offset="0.75" stop-color="#2E6A9E"/>
+      <stop offset="1" stop-color="#E8B87A"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#FFD58A" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#FFD58A" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1A3550"/>
+      <stop offset="1" stop-color="#0C2238"/>
+    </linearGradient>
+    <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0E2840"/>
+      <stop offset="1" stop-color="#051322"/>
+    </linearGradient>
+    <linearGradient id="light" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFE3A3"/>
+      <stop offset="1" stop-color="#F2A94B"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1920" height="1080" fill="url(#sky)"/>
+  <!-- stars -->
+  <g fill="#E6F0FA" opacity="0.7">
+    <circle cx="140" cy="90" r="1.6"/><circle cx="320" cy="160" r="1.2"/><circle cx="520" cy="70" r="1.8"/>
+    <circle cx="760" cy="130" r="1.1"/><circle cx="980" cy="60" r="1.5"/><circle cx="1180" cy="120" r="1.2"/>
+    <circle cx="1400" cy="80" r="1.7"/><circle cx="1620" cy="150" r="1.3"/><circle cx="1820" cy="95" r="1.6"/>
+    <circle cx="430" cy="240" r="1"/><circle cx="1500" cy="230" r="1"/><circle cx="880" cy="210" r="1.1"/>
+  </g>
+  <!-- distant hills -->
+  <path d="M0 800 C 250 720 450 760 700 730 S 1150 690 1400 730 S 1750 760 1920 720 L1920 1080 L0 1080 Z" fill="#163A5C" opacity="0.8"/>
+  <path d="M0 860 C 300 800 600 840 900 815 S 1500 790 1920 830 L1920 1080 L0 1080 Z" fill="#102E4A"/>
+
+  <!-- church: warm glow behind -->
+  <ellipse cx="1360" cy="760" rx="520" ry="260" fill="url(#glow)" opacity="0.35"/>
+
+  <g transform="translate(1000 0)">
+    <!-- bell tower -->
+    <rect x="300" y="300" width="150" height="560" fill="url(#wall)"/>
+    <path d="M285 300 L375 170 L465 300 Z" fill="#0F2A44"/>
+    <rect x="368" y="70" width="14" height="110" fill="#E6F0FA"/>
+    <rect x="340" y="100" width="70" height="14" fill="#E6F0FA"/>
+    <path d="M335 400 a40 40 0 0 1 80 0 v70 h-80 Z" fill="url(#light)" opacity="0.85"/>
+    <rect x="372" y="400" width="6" height="70" fill="#1A3550"/>
+    <circle cx="375" cy="560" r="26" fill="none" stroke="#E6F0FA" stroke-opacity="0.5" stroke-width="4"/>
+
+    <!-- nave -->
+    <path d="M450 520 L700 330 L950 520 L950 860 L450 860 Z" fill="url(#wall)"/>
+    <path d="M430 530 L700 315 L970 530" fill="none" stroke="#0A1E33" stroke-width="18" stroke-linejoin="round"/>
+    <rect x="690" y="250" width="20" height="80" fill="#E6F0FA"/>
+    <rect x="670" y="272" width="60" height="16" fill="#E6F0FA"/>
+
+    <!-- rose window -->
+    <circle cx="700" cy="490" r="58" fill="url(#light)"/>
+    <g stroke="#1A3550" stroke-width="5">
+      <line x1="642" y1="490" x2="758" y2="490"/><line x1="700" y1="432" x2="700" y2="548"/>
+      <line x1="659" y1="449" x2="741" y2="531"/><line x1="741" y1="449" x2="659" y2="531"/>
+    </g>
+    <circle cx="700" cy="490" r="18" fill="#2FD3A0" opacity="0.9"/>
+
+    <!-- doorway -->
+    <path d="M640 860 V700 a60 60 0 0 1 120 0 V860 Z" fill="url(#light)"/>
+    <rect x="697" y="660" width="6" height="200" fill="#C7843A" opacity="0.6"/>
+    <!-- side windows -->
+    <g fill="url(#light)" opacity="0.9">
+      <path d="M510 640 a25 25 0 0 1 50 0 v90 h-50 Z"/>
+      <path d="M840 640 a25 25 0 0 1 50 0 v90 h-50 Z"/>
+    </g>
+    <!-- steps and light spill -->
+    <path d="M610 860 h180 l40 40 h-260 Z" fill="#1E3E5E"/>
+    <path d="M630 900 L560 1080 L840 1080 L770 900 Z" fill="#FFD58A" opacity="0.18"/>
+  </g>
+
+  <!-- ground -->
+  <path d="M0 900 L1920 900 L1920 1080 L0 1080 Z" fill="url(#ground)"/>
+
+  <!-- people walking to Mass (silhouettes) -->
+  <g fill="#04101D">
+    <g transform="translate(1180 905)"><circle cx="0" cy="-92" r="15"/><path d="M-20 -72 q20 -10 40 0 l8 72 h-56 Z"/></g>
+    <g transform="translate(1230 912)"><circle cx="0" cy="-70" r="11"/><path d="M-14 -56 q14 -8 28 0 l6 56 h-40 Z"/></g>
+    <g transform="translate(1530 910)"><circle cx="0" cy="-96" r="16"/><path d="M-22 -75 q22 -12 44 0 l10 75 h-64 Z"/></g>
+    <g transform="translate(1590 915)"><circle cx="0" cy="-88" r="15"/><path d="M-26 -70 q26 -10 52 0 l14 70 h-80 Z"/></g>
+    <g transform="translate(1640 918)"><circle cx="0" cy="-62" r="10"/><path d="M-13 -50 q13 -7 26 0 l5 50 h-36 Z"/></g>
+    <g transform="translate(980 920)"><circle cx="0" cy="-100" r="17"/><path d="M-24 -78 q24 -12 48 0 l10 78 h-68 Z"/></g>
+    <g transform="translate(1040 922)"><circle cx="0" cy="-94" r="16"/><path d="M-28 -75 q28 -10 56 0 l14 75 h-84 Z"/></g>
+  </g>
+</svg>

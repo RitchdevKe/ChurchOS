@@ -9,7 +9,7 @@ export const metadata = { title: "Sign in" };
 export default async function LoginPage() {
   if (await readSession()) redirect("/dashboard");
   return (
-    <AuthFrame title="Sign in" subtitle="Use the account your diocese created for you.">
+    <AuthFrame title="Welcome back" subtitle="Sign in to your account">
       <SignInForm />
     </AuthFrame>
   );

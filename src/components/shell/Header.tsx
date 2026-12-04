@@ -36,8 +36,8 @@ export function Header({
             {tenant.scopeLabel}
             <ChevronDown className="h-4 w-4 text-ice/70" />
           </button>
-          <div className="whitespace-nowrap rounded-xl border border-ocean bg-ocean-950/60 px-6 py-2 text-lg font-black tracking-[0.3em]">
-            CHURCH <span className="text-mint">OS</span>
+          <div className="whitespace-nowrap rounded-xl border border-ocean bg-ocean-950/60 px-6 py-2 text-lg font-black tracking-[0.3em] text-mint">
+            CHURCH OS
           </div>
         </div>
 

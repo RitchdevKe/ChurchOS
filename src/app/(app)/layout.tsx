@@ -16,16 +16,22 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const ctx = await requireContext();
   const p = ctx.principal;
 
-  // Only modules/submodules the user holds a permission for are shown.
-  const nav: NavModule[] = MODULES.filter((m) => canAccessModule(p, m.permPrefix)).map((m) => ({
-    id: m.id,
-    label: m.label,
-    icon: m.icon,
-    href: `/${m.slug}`,
-    subs: m.subs
-      .filter((s) => (s.permission ? can(p, s.permission) : true))
-      .map((s) => ({ label: s.label, href: subHref(m, s), ready: subReady(s), phase: subPhase(s) })),
-  }));
+  // All 10 modules are always listed. Ones the user cannot use are shown locked;
+  // the pages themselves still enforce permissions on the server.
+  const nav: NavModule[] = MODULES.map((m) => {
+    const moduleLocked = !canAccessModule(p, m.permPrefix);
+    return {
+      id: m.id,
+      label: m.label,
+      icon: m.icon,
+      href: `/${m.slug}`,
+      locked: moduleLocked,
+      subs: m.subs.map((s) => ({
+        label: s.label, href: subHref(m, s), ready: subReady(s), phase: subPhase(s),
+        locked: moduleLocked || (s.permission ? !can(p, s.permission) : false),
+      })),
+    };
+  });
 
   // Scope label for the header: whole diocese, or the assigned units.
   const tenantWide = p.grants.some((g) => g.scopeType === "tenant");

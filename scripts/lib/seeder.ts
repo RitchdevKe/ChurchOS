@@ -46,10 +46,15 @@ export type SeedResult = {
   tenants: Record<string, { id: string; units: Record<string, string>; fes: Record<string, string>; users: Record<string, string> }>;
 };
 
-export async function seed(adminUrl: string, opts: { password?: string; log?: (m: string) => void } = {}): Promise<SeedResult> {
+export type AdminAccount = { email: string; password: string; displayName?: string };
+
+export async function seed(adminUrl: string, opts: { password?: string; admin?: AdminAccount; log?: (m: string) => void } = {}): Promise<SeedResult> {
   const log = opts.log ?? (() => {});
   const password = opts.password || DEFAULT_DEMO_PASSWORD;
   const pwHash = await hashPassword(password);
+  // Optional real administrator (from .env, never from code) replaces the demo admin.
+  const adminEmail = opts.admin?.email.trim().toLowerCase();
+  const adminHash = opts.admin ? await hashPassword(opts.admin.password) : null;
   const sql = postgres(adminUrl, { max: 1, onnotice: () => {} });
   const result: SeedResult = { tenants: {} };
 
@@ -86,10 +91,10 @@ export async function seed(adminUrl: string, opts: { password?: string; log?: (m
         return ids;
       }
 
-      async function user(tenantId: string, email: string, name: string, personId: string | null = null) {
+      async function user(tenantId: string, email: string, name: string, personId: string | null = null, hashOverride?: string) {
         const [u] = await t<{ id: string }[]>`
           INSERT INTO users (tenant_id, person_id, email, display_name, password_hash, status)
-          VALUES (${tenantId}, ${personId}, ${email}, ${name}, ${pwHash}, 'active') RETURNING id`;
+          VALUES (${tenantId}, ${personId}, ${email}, ${name}, ${hashOverride ?? pwHash}, 'active') RETURNING id`;
         return u.id;
       }
 
@@ -211,7 +216,9 @@ export async function seed(adminUrl: string, opts: { password?: string; log?: (m
       // Users, roles and scopes.
       const r1 = await seedRoles(t, T1);
       const users1: Record<string, string> = {};
-      users1.admin = await user(T1, "admin@mwangaza.demo", "Diocesan System Admin");
+      users1.admin = adminEmail && adminHash
+        ? await user(T1, adminEmail, opts.admin?.displayName || "Diocesan Administrator", null, adminHash)
+        : await user(T1, "admin@mwangaza.demo", "Diocesan System Admin");
       users1.bishop = await user(T1, "bishop@mwangaza.demo", "Rt. Rev. Joseph Mwangi", pBishop);
       users1.dfa = await user(T1, "dfa@mwangaza.demo", "Agnes Wanjiru", pDfa);
       users1.accountant = await user(T1, "accountant@mwangaza.demo", "Diocesan Accountant");

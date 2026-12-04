@@ -7,8 +7,8 @@ import { Card, PageHeader, Stat, Table, Td, Badge } from "@/components/ui";
 export default function ShellPreview() {
   if (process.env.NODE_ENV === "production") notFound();
   const nav = MODULES.map((m) => ({
-    id: m.id, label: m.label, icon: m.icon, href: `/${m.slug}`,
-    subs: m.subs.map((s) => ({ label: s.label, href: subHref(m, s), ready: subReady(s), phase: subPhase(s) })),
+    id: m.id, label: m.label, icon: m.icon, href: `/${m.slug}`, locked: false,
+    subs: m.subs.map((s) => ({ label: s.label, href: subHref(m, s), ready: subReady(s), phase: subPhase(s), locked: false })),
   }));
   async function noop() { "use server"; }
   return (

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { ChevronDown, LogOut } from "lucide-react";
+import { ChevronDown, Lock, LogOut } from "lucide-react";
 import { Icon } from "./Icon";
 import type { NavModule, ShellUser } from "./types";
 
@@ -32,8 +32,9 @@ export function Sidebar({
                   className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-[12px] font-bold uppercase tracking-wide transition
                     ${isOpen || isActive ? "bg-ocean text-white" : "text-ice/85 hover:bg-ocean/50 hover:text-white"}`}
                 >
-                  <Icon name={m.icon} className={`h-[18px] w-[18px] ${isActive ? "text-mint" : ""}`} />
-                  <span className="flex-1">{m.label}</span>
+                  <Icon name={m.icon} className={`h-[18px] w-[18px] ${isActive ? "text-mint" : ""} ${m.locked ? "opacity-50" : ""}`} />
+                  <span className={`flex-1 ${m.locked ? "opacity-60" : ""}`}>{m.label}</span>
+                  {m.locked && <Lock aria-label="No access with your role" className="h-3.5 w-3.5 text-ice/50" />}
                   <ChevronDown className={`h-4 w-4 transition-transform ${isOpen ? "rotate-180" : ""}`} />
                 </button>
                 {isOpen && (
@@ -47,8 +48,8 @@ export function Sidebar({
                             className={`flex items-center justify-between gap-2 rounded-lg py-1.5 pl-7 pr-2 text-[12.5px] font-semibold transition
                               ${current ? "bg-ocean/70 text-mint" : "text-ice/70 hover:bg-ocean/40 hover:text-white"}`}
                           >
-                            {s.label}
-                            {!s.ready && <span className="rounded bg-ocean-800 px-1.5 text-[10px] font-bold text-ice/50">P{s.phase}</span>}
+                            <span className={s.locked ? "opacity-50" : ""}>{s.label}</span>
+                            {s.locked && <Lock aria-label="No access with your role" className="h-3 w-3 shrink-0 text-ice/40" />}
                           </Link>
                         </li>
                       );
