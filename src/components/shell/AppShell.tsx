@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Header } from "./Header";
 import { Sidebar } from "./Sidebar";
 import type { NavModule, ShellTenant, ShellUser } from "./types";
@@ -15,6 +15,15 @@ export function AppShell({
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(true);
+  // On narrow screens the sidebar overlays the page, so start closed there
+  // (and close it when the window shrinks); the menu button opens it.
+  useEffect(() => {
+    const narrow = window.matchMedia("(max-width: 1023.98px)");
+    if (narrow.matches) setOpen(false);
+    const onChange = (e: MediaQueryListEvent) => setOpen(!e.matches);
+    narrow.addEventListener("change", onChange);
+    return () => narrow.removeEventListener("change", onChange);
+  }, []);
   return (
     <div className="min-h-screen">
       <Header tenant={tenant} user={user} onToggle={() => setOpen((v) => !v)} sidebarOpen={open} />
