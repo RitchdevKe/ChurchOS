@@ -1,0 +1,84 @@
+import postgres from "postgres";
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+
+const MIGRATIONS_DIR = path.resolve(__dirname, "../../db/migrations");
+export const APP_ROLE = "churchos_app";
+
+function quoteLiteral(s: string) {
+  return "'" + s.replace(/'/g, "''") + "'";
+}
+
+/** Create the target database if it does not exist (connects to `postgres`). */
+async function ensureDatabase(adminUrl: string) {
+  const url = new URL(adminUrl);
+  const dbName = decodeURIComponent(url.pathname.replace(/^\//, ""));
+  if (!/^[a-z0-9_]+$/.test(dbName)) throw new Error(`Unsafe database name: ${dbName}`);
+  url.pathname = "/postgres";
+  const sql = postgres(url.toString(), { max: 1, onnotice: () => {} });
+  try {
+    const rows = await sql`SELECT 1 FROM pg_database WHERE datname = ${dbName}`;
+    if (rows.length === 0) await sql.unsafe(`CREATE DATABASE ${dbName}`);
+  } finally {
+    await sql.end();
+  }
+}
+
+export async function migrate(opts: { adminUrl: string; appPassword: string; reset?: boolean; log?: (m: string) => void }) {
+  const log = opts.log ?? (() => {});
+  if (!opts.appPassword || opts.appPassword.length < 12) {
+    throw new Error("APP_DB_PASSWORD must be set and at least 12 characters");
+  }
+  await ensureDatabase(opts.adminUrl);
+  const sql = postgres(opts.adminUrl, { max: 1, onnotice: () => {} });
+  try {
+    // Restricted application role: not superuser, no BYPASSRLS, not table owner.
+    const role = await sql`SELECT 1 FROM pg_roles WHERE rolname = ${APP_ROLE}`;
+    if (role.length === 0) {
+      await sql.unsafe(`CREATE ROLE ${APP_ROLE} LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE PASSWORD ${quoteLiteral(opts.appPassword)}`);
+    } else {
+      await sql.unsafe(`ALTER ROLE ${APP_ROLE} LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD ${quoteLiteral(opts.appPassword)}`);
+    }
+
+    if (opts.reset) {
+      log("Resetting schema public ...");
+      await sql.unsafe(`DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;`);
+    }
+
+    await sql`CREATE TABLE IF NOT EXISTS schema_migrations (
+      name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())`;
+    const applied = new Set((await sql`SELECT name FROM schema_migrations`).map((r) => r.name as string));
+    const files = readdirSync(MIGRATIONS_DIR).filter((f) => f.endsWith(".sql")).sort();
+
+    for (const file of files) {
+      if (applied.has(file)) continue;
+      log(`Applying ${file}`);
+      const body = readFileSync(path.join(MIGRATIONS_DIR, file), "utf8");
+      await sql.begin(async (tx) => {
+        await tx.unsafe(body);
+        await tx`INSERT INTO schema_migrations (name) VALUES (${file})`;
+      });
+    }
+
+    // Grants are re-applied every run so new tables are covered.
+    await sql.unsafe(`
+      REVOKE ALL ON SCHEMA public FROM PUBLIC;
+      GRANT USAGE ON SCHEMA public TO ${APP_ROLE};
+      REVOKE ALL ON ALL TABLES IN SCHEMA public FROM ${APP_ROLE};
+      GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA public TO ${APP_ROLE};
+      GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO ${APP_ROLE};
+      -- Read-only catalogues / platform tables.
+      REVOKE INSERT, UPDATE ON permissions, tenants, schema_migrations FROM ${APP_ROLE};
+      -- Append-only audit log.
+      REVOKE UPDATE ON audit_events FROM ${APP_ROLE};
+      -- No hard deletes anywhere by default; specific tables get DELETE only when a migration grants it.
+      REVOKE DELETE ON ALL TABLES IN SCHEMA public FROM ${APP_ROLE};
+      GRANT DELETE ON role_permissions TO ${APP_ROLE};
+      REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM PUBLIC;
+      GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO ${APP_ROLE};
+    `);
+    log("Migrations complete.");
+  } finally {
+    await sql.end();
+  }
+}

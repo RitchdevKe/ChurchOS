@@ -1,0 +1,134 @@
+# Church OS
+
+Multi-tenant finance, administration and operations platform for Catholic dioceses in Kenya
+(Diocese → optional Deanery → Parish → Outstation). Source of truth: *Church OS Product & System
+Blueprint v0.1* (4 Dec 2026).
+
+> Register once. Operate across modules. Configure centrally. Account for each financial entity
+> correctly. Report everywhere the user is authorised.
+
+## Status: Phase 1 (Foundation)
+
+| Area | State |
+|---|---|
+| App shell: 10 modules in fixed order (about 5 submodules each, features as tabs), rounded header and sidebar, brand palette | Built |
+| Tenants with Postgres row-level security (forced), restricted `churchos_app` DB role | Built |
+| Org hierarchy with effective-dated relationships and history-safe transfers | Built |
+| Legal owners, financial entities and org units kept as separate concepts | Built |
+| Fund registry with restriction rules (Canon 1267 §3) | Built |
+| People kept separate from users; governance (appointments, councils) | Built |
+| Roles + scope + approval limit + delegation; maker-checker helper | Built |
+| Sign-in (scrypt), sessions (hashed tokens), TOTP MFA for privileged roles | Built |
+| Append-only, hash-chained audit trail with verification | Built |
+| Cross-tenant isolation and authorisation tests | Written |
+| Phase 2: collections → verification → allocation → remittance → accounting | Next |
+
+## Stack
+
+Next.js 15 (App Router, TypeScript) · Tailwind CSS 4 · PostgreSQL 17 (`postgres` driver, plain SQL
+migrations) · Vitest. Modular monolith per blueprint §10.1.
+
+## Palette (60 / 30 / 10)
+
+| Role | Colour | Use |
+|---|---|---|
+| Main 60% | Ice blue `#E6F0FA` | Page background, cards |
+| Secondary 30% | Ocean `#174A7C` | Header, sidebar, borders, headings, primary buttons, scrollbar |
+| Accent 10% | Mint `#2FD3A0` | Active items, status dots, highlights |
+
+Mint has low contrast on light backgrounds, so it is used as a fill with dark text, or as text only
+on the dark Ocean surfaces.
+
+## Setup (Windows)
+
+Development uses PostgreSQL 17 from the `embedded-postgres` npm package, so there is nothing to
+install system-wide and no admin rights are needed. Its data lives in
+`%LOCALAPPDATA%ChurchOSpgdata`, outside this OneDrive folder, because OneDrive syncing a live
+database can corrupt it. (Override with `PGDATA_DIR` in `.env`.)
+
+1. Copy `.env.example` to `.env` and fill in the values (the file explains each one).
+2. Install dependencies, then start the database in its own terminal and leave it running:
+
+   ```powershell
+   npm install
+   ```
+
+   ```powershell
+   npm run db:start
+   ```
+
+3. In a second terminal, create the schema and demo data, then start the app:
+
+   ```powershell
+   npm run db:migrate
+   ```
+
+   ```powershell
+   npm run db:seed
+   ```
+
+   ```powershell
+   npm run dev
+   ```
+
+4. Open http://localhost:3000 and sign in with a demo account (below).
+
+Run the tests (they use the separate `church_os_test` database and wipe it each run):
+
+```powershell
+npm test
+```
+
+`npm run db:reset` drops and recreates the development schema and demo data.
+
+## Demo data (fictional)
+
+Two invented dioceses: **Mwangaza (Demo)** and **Tumaini (Demo)**, the second used to prove
+isolation. The demo password is set by `SEED_DEMO_PASSWORD` in `.env`, or the default in
+`scripts/lib/seeder.ts`. Accounts in Mwangaza:
+
+| Email | Role | Scope | MFA |
+|---|---|---|---|
+| `admin@mwangaza.demo` | Diocesan System Administrator | Whole diocese | Yes |
+| `bishop@mwangaza.demo` | Bishop | Whole diocese | Yes |
+| `dfa@mwangaza.demo` | Diocesan Financial Administrator | Whole diocese (view), KES 500,000 limit | Yes |
+| `accountant@mwangaza.demo` | Diocesan Accountant | Diocesan Curia books only | Yes |
+| `auditor@mwangaza.demo` | Auditor (read-only, 90 days) | Whole diocese | Yes |
+| `priest.stjoseph@mwangaza.demo` | Parish Priest | St. Joseph Parish | Yes |
+| `asst.stjoseph@mwangaza.demo` | (delegated parish priest authority, 14 days) | St. Joseph Parish | Yes |
+| `finance.stjoseph@mwangaza.demo` | Parish Financial Administrator | St. Joseph Parish | Yes |
+| `finance.holyfamily@mwangaza.demo` | Parish Financial Administrator | Holy Family Parish | Yes |
+| `kambi@mwangaza.demo` | Outstation Collection Officer | Kambi Outstation only | No |
+
+Privileged accounts are asked to set up an authenticator app on first sign-in.
+
+Mto Outstation moved from St. Monica to Holy Family on 1 June 2026, which shows that history is kept.
+
+## Project layout
+
+```
+db/migrations/        SQL migrations (schema, RLS, triggers, functions)
+scripts/              migrate / seed CLIs and their shared libraries
+src/lib/modules.ts    the 10 modules, their submodules and features (tabs)
+src/app/(app)/        signed-in pages: one folder per module, _sections/ holds tab content
+src/app/login, mfa/   sign-in and two-step verification
+src/components/shell  header, sidebar, app shell
+src/lib/db.ts         withTenant(): every tenant query runs with app.tenant_id set
+src/lib/rbac/         permission + role catalogue, scoped authorisation
+src/lib/auth/         passwords, sessions, MFA, encryption
+src/lib/audit/        audit logging
+tests/                isolation and authorisation tests
+```
+
+## Non-negotiable rules
+
+See the blueprint and `church-os-build-rules`. In short: tenant_id + RLS everywhere; never merge
+tenant, org unit, legal owner and financial entity; effective-dated history, never rewritten; no
+hardcoded allocation percentages or statutory rates; maker-checker; no hard deletes of posted or
+audit data; money as integer minor units; Africa/Nairobi and KES by default.
+
+## Open decisions (blueprint §15)
+
+Demo values stand in for D-01 (hierarchy), D-02 (owners and financial entities), D-04 (funds),
+D-07 (accounting basis, shown as "to confirm"), and D-08 (role permissions and approval limits).
+All of these are configuration that a real Diocese must validate.

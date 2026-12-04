@@ -1,0 +1,220 @@
+/**
+ * Permission and role catalogue (blueprint §6.1, §6.2).
+ *
+ * Permission code = module.resource.action. Actions are the blueprint's
+ * distinct verbs: creating, verifying, approving, posting and paying are
+ * separate permissions so they can go to different people (maker-checker).
+ *
+ * ASSUMPTION (decision D-08): role -> permission sets below are sensible
+ * demo defaults. Each Diocese must validate them; tenants can edit roles.
+ */
+
+export const ACTIONS = [
+  "view", "create", "edit_draft", "submit", "verify", "approve", "reject",
+  "post", "pay", "reverse", "export", "configure", "administer",
+] as const;
+export type Action = (typeof ACTIONS)[number];
+
+type PermDef = { code: string; description: string; sensitive?: boolean };
+
+function p(code: string, description: string, sensitive = false): PermDef {
+  return { code, description, sensitive };
+}
+
+export const PERMISSIONS: PermDef[] = [
+  p("dashboard.dashboard.view", "See the dashboard for authorised scope"),
+
+  p("registration.org_unit.view", "View organisation registry"),
+  p("registration.org_unit.create", "Register deaneries, parishes, outstations and other units"),
+  p("registration.org_unit.edit_draft", "Edit org unit details"),
+  p("registration.org_transfer.approve", "Transfer a unit to a new parent (effective-dated)"),
+  p("registration.governance.view", "View appointments and councils"),
+  p("registration.governance.create", "Record appointments, councils and members"),
+  p("registration.person.view", "View personnel registry", true),
+  p("registration.person.create", "Register people", true),
+  p("registration.legal_entity.view", "View legal / canonical owners"),
+  p("registration.legal_entity.create", "Register legal / canonical owners"),
+  p("registration.financial_entity.view", "View financial entities"),
+  p("registration.financial_entity.create", "Register financial entities"),
+  p("registration.fund.view", "View fund registry"),
+  p("registration.fund.create", "Register funds and their restrictions"),
+  p("registration.user.view", "View user accounts"),
+  p("registration.user.create", "Invite users"),
+
+  p("finance.collection.view", "View collection batches"),
+  p("finance.collection.create", "Create collection batches"),
+  p("finance.collection.edit_draft", "Edit draft collection batches"),
+  p("finance.collection.submit", "Submit collection batches"),
+  p("finance.collection.verify", "Verify collection batches"),
+  p("finance.collection.reject", "Reject / return collection batches"),
+  p("finance.collection.post", "Post verified collections to accounting"),
+  p("finance.collection.export", "Export collection data"),
+  p("finance.allocation_rule.view", "View allocation rules"),
+  p("finance.allocation_rule.configure", "Draft allocation rule versions"),
+  p("finance.allocation_rule.approve", "Approve allocation rule versions"),
+  p("finance.remittance.view", "View remittances"),
+  p("finance.remittance.create", "Prepare remittances"),
+  p("finance.remittance.approve", "Approve remittance payment"),
+  p("finance.remittance.pay", "Record remittance payment"),
+  p("finance.remittance.verify", "Confirm remittance receipt"),
+  p("finance.budget.view", "View budgets"),
+  p("finance.budget.create", "Prepare budgets"),
+  p("finance.budget.approve", "Approve budgets"),
+
+  p("expenditure.request.view", "View expense requests"),
+  p("expenditure.request.create", "Create expense requests"),
+  p("expenditure.request.approve", "Approve expense requests"),
+
+  p("accounting.journal.view", "View journals and ledgers"),
+  p("accounting.journal.create", "Prepare manual journals"),
+  p("accounting.journal.approve", "Approve manual journals"),
+  p("accounting.journal.post", "Post journals"),
+  p("accounting.journal.reverse", "Reverse posted journals"),
+  p("accounting.period.view", "View financial periods"),
+  p("accounting.period.configure", "Close / reopen periods"),
+
+  p("operations.asset.view", "View assets and properties"),
+  p("operations.fleet.view", "View fleet"),
+  p("hr_payroll.personnel.view", "View HR & payroll", true),
+  p("communications.message.view", "View communications"),
+  p("reports.report.view", "Run reports within scope"),
+  p("reports.report.export", "Export reports", true),
+
+  p("settings.general.view", "View tenant settings"),
+  p("settings.general.configure", "Change tenant settings"),
+  p("settings.access.view", "View roles and assignments"),
+  p("settings.access.administer", "Assign roles, scopes and delegations"),
+  p("settings.audit.view", "View audit trail", true),
+  p("settings.audit.export", "Export audit trail", true),
+  p("settings.integration.view", "View integrations"),
+  p("settings.integration.configure", "Configure integrations"),
+];
+
+const ALL_VIEW = PERMISSIONS.filter((x) => x.code.endsWith(".view") && !x.sensitive).map((x) => x.code);
+const ALL = (prefix: string) => PERMISSIONS.filter((x) => x.code.startsWith(prefix)).map((x) => x.code);
+
+export type RoleDef = {
+  code: string;
+  name: string;
+  description: string;
+  requiresMfa: boolean;
+  permissions: string[];
+};
+
+export const ROLES: RoleDef[] = [
+  {
+    code: "bishop", name: "Bishop / Ordinary",
+    description: "Diocesan oversight and reserved approvals as configured by applicable norms.",
+    requiresMfa: true,
+    permissions: [...ALL_VIEW, "finance.allocation_rule.approve", "finance.budget.approve",
+      "expenditure.request.approve", "registration.org_transfer.approve"],
+  },
+  {
+    code: "vicar_general", name: "Vicar General / delegated authority",
+    description: "Delegated diocesan governance and approvals within documented authority.",
+    requiresMfa: true,
+    permissions: [...ALL_VIEW, "expenditure.request.approve"],
+  },
+  {
+    code: "diocesan_financial_administrator", name: "Diocesan Financial Administrator",
+    description: "Diocesan finance oversight; parish visibility; approvals only within delegated powers.",
+    requiresMfa: true,
+    // Visibility over parishes does NOT include verifying parish collections.
+    permissions: [...ALL_VIEW, "finance.allocation_rule.configure", "finance.remittance.verify",
+      "finance.budget.create", "finance.collection.export", "reports.report.export",
+      "expenditure.request.create"],
+  },
+  {
+    code: "diocesan_accountant", name: "Diocesan Accountant",
+    description: "Diocesan ledger, journals, reconciliations, periods and statements.",
+    requiresMfa: true,
+    permissions: ["dashboard.dashboard.view", ...ALL("accounting."), "registration.financial_entity.view",
+      "registration.fund.view", "finance.remittance.view", "finance.collection.view", "reports.report.view",
+      "reports.report.export"],
+  },
+  {
+    code: "finance_council_member", name: "Diocesan Finance Council member",
+    description: "Read/review access to budgets, statements and decision papers.",
+    requiresMfa: false,
+    permissions: ["dashboard.dashboard.view", "finance.budget.view", "reports.report.view",
+      "accounting.journal.view", "registration.fund.view"],
+  },
+  {
+    code: "parish_priest", name: "Parish Priest",
+    description: "Parish oversight and parish-level approvals.",
+    requiresMfa: true,
+    permissions: ["dashboard.dashboard.view", "registration.org_unit.view", "registration.governance.view",
+      "registration.fund.view", "registration.financial_entity.view", "finance.collection.view",
+      "finance.remittance.view", "finance.remittance.approve", "finance.budget.view", "finance.budget.approve",
+      "expenditure.request.view", "expenditure.request.approve", "accounting.journal.view", "reports.report.view"],
+  },
+  {
+    code: "parish_financial_administrator", name: "Parish Financial Administrator",
+    description: "Parish collections, budgets, remittances, expenditure and accounting workflows.",
+    requiresMfa: true,
+    permissions: ["dashboard.dashboard.view", "registration.org_unit.view", "registration.fund.view",
+      "registration.financial_entity.view", "finance.collection.view", "finance.collection.verify",
+      "finance.collection.reject", "finance.collection.post", "finance.collection.export",
+      "finance.allocation_rule.view", "finance.remittance.view", "finance.remittance.create",
+      "finance.remittance.pay", "finance.budget.view", "finance.budget.create",
+      "expenditure.request.view", "expenditure.request.create", "reports.report.view"],
+  },
+  {
+    code: "parish_accountant", name: "Parish Accountant",
+    description: "Parish books, journals, reconciliations and reports.",
+    requiresMfa: true,
+    permissions: ["dashboard.dashboard.view", "accounting.journal.view", "accounting.journal.create",
+      "accounting.journal.post", "accounting.period.view", "finance.collection.view",
+      "registration.fund.view", "reports.report.view"],
+  },
+  {
+    code: "outstation_collection_officer", name: "Outstation Collection Officer",
+    description: "Create and submit collection batches for assigned outstation(s); no expenditure access.",
+    requiresMfa: false,
+    permissions: ["dashboard.dashboard.view", "finance.collection.view", "finance.collection.create",
+      "finance.collection.edit_draft", "finance.collection.submit"],
+  },
+  {
+    code: "parish_fleet_officer", name: "Parish Fleet / Operations Officer",
+    description: "Fuel, maintenance, trips and asset operation within the assigned parish.",
+    requiresMfa: false,
+    permissions: ["dashboard.dashboard.view", "operations.fleet.view", "operations.asset.view"],
+  },
+  {
+    code: "diocesan_fleet_officer", name: "Diocesan Fleet / Asset Officer",
+    description: "Diocesan-controlled acquisition, insurance, disposal and portfolio oversight.",
+    requiresMfa: false,
+    permissions: ["dashboard.dashboard.view", "operations.fleet.view", "operations.asset.view",
+      "registration.legal_entity.view"],
+  },
+  {
+    code: "hr_payroll_officer", name: "HR / Payroll Officer",
+    description: "Personnel and payroll limited to assigned employer/entity.",
+    requiresMfa: true,
+    permissions: ["dashboard.dashboard.view", "hr_payroll.personnel.view", "registration.person.view",
+      "registration.person.create"],
+  },
+  {
+    code: "institution_administrator", name: "Institution Administrator",
+    description: "Operational data for the assigned institution.",
+    requiresMfa: false,
+    permissions: ["dashboard.dashboard.view", "operations.asset.view"],
+  },
+  {
+    code: "auditor", name: "Internal / External Auditor",
+    description: "Time-bound read-only evidence review with full access logging.",
+    requiresMfa: true,
+    permissions: [...ALL_VIEW, "settings.audit.view", "settings.audit.export", "reports.report.export"],
+  },
+  {
+    code: "tenant_administrator", name: "Diocesan System Administrator",
+    description: "Configures the tenant, registers structure and manages access. No financial approvals.",
+    requiresMfa: true,
+    permissions: ["dashboard.dashboard.view", ...ALL("settings."), ...ALL("registration.")
+      .filter((c) => !c.startsWith("registration.person"))],
+  },
+];
+
+export function permissionAction(code: string): Action {
+  return code.split(".")[2] as Action;
+}
