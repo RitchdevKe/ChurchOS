@@ -16,7 +16,7 @@ import { transferCustody, updateVehicle, recordValuation } from "../../actions";
 import { ctxTx } from "../../_sections/Fleet";
 import { Select, VehicleFields, opts } from "../../_sections/fields";
 
-export const metadata = { title: "Vehicle · Fleet & Logistics" };
+export const metadata = { title: "Vehicle · Fleet" };
 const UUID = /^[0-9a-f-]{36}$/i;
 
 export default async function VehiclePage({ params }: { params: Promise<{ id: string }> }) {
@@ -89,7 +89,7 @@ export default async function VehiclePage({ params }: { params: Promise<{ id: st
     <div className="space-y-5">
       <Link href="/fleet?tab=vehicles" className="inline-flex items-center gap-1 text-sm font-bold text-ocean hover:underline"><ArrowLeft className="h-4 w-4" /> Vehicle register</Link>
       <header className="relative overflow-hidden rounded-2xl border-2 border-ocean bg-gradient-to-br from-ocean-900 via-ocean to-ocean-700 px-6 py-5 text-white shadow-md shadow-ocean/20">
-        <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-mint">Fleet &amp; Logistics › Vehicle</p>
+        <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-mint">Fleet › Vehicle</p>
         <div className="mt-1 flex flex-wrap items-center gap-3">
           <h1 className="text-3xl font-black tracking-tight">{v.registration_no}</h1>
           <Badge tone={VEHICLE_STATUS[v.status].tone}>{VEHICLE_STATUS[v.status].label}</Badge>

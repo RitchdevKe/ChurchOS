@@ -11,7 +11,7 @@ import { Badge, Card, Field, NoAccess, btnDanger, btnPrimary, fmtDate, fmtDateTi
 import { advanceClaim, updateClaimDocuments } from "../../insurance-actions";
 import { ctxTx } from "../../_sections/Fleet";
 
-export const metadata = { title: "Claim · Fleet & Logistics" };
+export const metadata = { title: "Claim · Fleet" };
 const UUID = /^[0-9a-f-]{36}$/i;
 
 type Claim = {
@@ -76,7 +76,7 @@ export default async function ClaimPage({ params }: { params: Promise<{ id: stri
     <div className="space-y-5">
       <Link href="/fleet/insurance?tab=claims" className="inline-flex items-center gap-1 text-sm font-bold text-ocean hover:underline"><ArrowLeft className="h-4 w-4" /> Claims</Link>
       <header className="rounded-2xl border-2 border-ocean bg-gradient-to-br from-ocean-900 via-ocean to-ocean-700 px-6 py-5 text-white shadow-md shadow-ocean/20">
-        <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-mint">Fleet &amp; Logistics › Insurance › Claim</p>
+        <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-mint">Fleet › Insurance › Claim</p>
         <div className="mt-1 flex flex-wrap items-center gap-3">
           <h1 className="text-3xl font-black tracking-tight">{c.claim_no}</h1>
           <Badge tone={CLAIM_STATUS[c.status].tone}>{CLAIM_STATUS[c.status].label}</Badge>

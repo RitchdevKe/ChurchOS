@@ -1,4 +1,4 @@
-/** Labels and workflow definitions for Fleet & Logistics. */
+/** Labels and workflow definitions for Fleet. */
 
 export const kes = (minor: string | bigint | null | undefined) => {
   if (minor == null || minor === "") return "-";

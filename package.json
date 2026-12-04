@@ -15,7 +15,8 @@
     "db:reset": "tsx scripts/migrate.ts --reset && tsx scripts/seed.ts",
     "test": "vitest run",
     "test:watch": "vitest",
-    "db:seed:fleet": "tsx scripts/seed-fleet.ts"
+    "db:seed:fleet": "tsx scripts/seed-fleet.ts",
+    "db:seed:assets": "tsx scripts/seed-assets.ts"
   },
   "engines": {
     "node": ">=20"

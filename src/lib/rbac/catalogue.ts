@@ -74,6 +74,12 @@ export const PERMISSIONS: PermDef[] = [
   p("accounting.period.configure", "Close / reopen periods"),
 
   p("operations.asset.view", "View assets and properties"),
+  p("assets.register.view", "View property and institution registers"),
+  p("assets.property.create", "Register and update properties and record valuations"),
+  p("assets.lease.create", "Record leases and tenancies"),
+  p("assets.institution.create", "Register and update schools, health facilities and other institutions"),
+  p("assets.compliance.create", "Record title evidence, licences and compliance documents"),
+  p("assets.indicator.create", "Record aggregate institution indicators"),
   p("fleet.vehicle.view", "View the fleet register and vehicle details"),
   p("fleet.vehicle.create", "Register vehicles and update vehicle details"),
   p("fleet.custody.create", "Transfer a vehicle's custody (unit and person)"),
@@ -163,7 +169,7 @@ export const ROLES: RoleDef[] = [
       "registration.fund.view", "registration.financial_entity.view", "finance.collection.view",
       "finance.remittance.view", "finance.remittance.approve", "finance.budget.view", "finance.budget.approve",
       "expenditure.request.view", "expenditure.request.approve", "accounting.journal.view", "reports.report.view",
-      "fleet.vehicle.view", "fleet.insurance.view", "fleet.claim.create"],
+      "fleet.vehicle.view", "fleet.insurance.view", "fleet.claim.create", "assets.register.view"],
   },
   {
     code: "parish_financial_administrator", name: "Parish Financial Administrator",
@@ -174,7 +180,7 @@ export const ROLES: RoleDef[] = [
       "finance.collection.reject", "finance.collection.post", "finance.collection.export",
       "finance.allocation_rule.view", "finance.remittance.view", "finance.remittance.create",
       "finance.remittance.pay", "finance.budget.view", "finance.budget.create",
-      "expenditure.request.view", "expenditure.request.create", "reports.report.view"],
+      "expenditure.request.view", "expenditure.request.create", "reports.report.view", "assets.register.view"],
   },
   {
     code: "parish_accountant", name: "Parish Accountant",
@@ -206,7 +212,8 @@ export const ROLES: RoleDef[] = [
     // Diocese controls the register, acquisition, custody, insurance and disposal (blueprint fleet split).
     // Accepting a claim settlement is left to finance (maker-checker).
     permissions: ["dashboard.dashboard.view", "operations.asset.view", "registration.legal_entity.view",
-      "registration.org_unit.view", "fleet.vehicle.view", "fleet.vehicle.create", "fleet.custody.create",
+      "registration.org_unit.view", "assets.register.view", "assets.property.create", "assets.lease.create",
+      "assets.institution.create", "assets.compliance.create", "assets.indicator.create", "fleet.vehicle.view", "fleet.vehicle.create", "fleet.custody.create",
       "fleet.valuation.create", "fleet.tracking.view", "fleet.tracking.configure", "fleet.insurance.view",
       "fleet.insurance.create", "fleet.insurance.configure", "fleet.claim.create"],
   },
@@ -221,7 +228,9 @@ export const ROLES: RoleDef[] = [
     code: "institution_administrator", name: "Institution Administrator",
     description: "Operational data for the assigned institution.",
     requiresMfa: false,
-    permissions: ["dashboard.dashboard.view", "operations.asset.view"],
+    // Scoped to the institution's reporting unit; aggregate indicators only.
+    permissions: ["dashboard.dashboard.view", "operations.asset.view", "assets.register.view", "assets.compliance.create",
+      "assets.indicator.create"],
   },
   {
     code: "auditor", name: "Internal / External Auditor",
@@ -235,7 +244,7 @@ export const ROLES: RoleDef[] = [
     requiresMfa: true,
     // Drafts policy rules but never approves them (segregation of duties).
     permissions: ["dashboard.dashboard.view", ...ALL("settings.").filter((c) => !c.endsWith(".approve")), ...ALL("registration.")
-      .filter((c) => !c.startsWith("registration.person"))],
+      .filter((c) => !c.startsWith("registration.person")), "assets.register.view"],
   },
 ];
 

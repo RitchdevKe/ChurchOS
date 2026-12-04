@@ -1,6 +1,6 @@
 /**
  * The Church OS modules in fixed order: the blueprint's ten (§4) plus
- * Fleet & Logistics, added at the Diocese's request after Operations.
+ * Assets and Fleet, added at the Diocese's request after Operations.
  *
  * Each module has about five submodules (sidebar entries). Each submodule
  * groups related features, shown as tabs on its page. Blueprint feature
@@ -34,10 +34,6 @@ export const MODULES: ModuleDef[] = [
     { slug: "financial-structure", label: "Financial structure", features: [
       f("entities", "Financial entities", 1, true), f("legal-owners", "Legal owners", 1, true),
       f("funds", "Funds", 1, true), f("banks", "Bank accounts", 2)] },
-    { slug: "assets", label: "Assets & property", features: [
-      f("assets", "Assets", 4), f("properties", "Land & buildings", 4)] },
-    { slug: "institutions", label: "Institutions", features: [
-      f("register", "Institution register", 4), f("relationships", "Owner, sponsor & operator", 4)] },
     { slug: "partners", label: "Suppliers & donors", features: [
       f("suppliers", "Suppliers", 3), f("donors", "Donors", 2)] },
   ]},
@@ -83,20 +79,39 @@ export const MODULES: ModuleDef[] = [
   ]},
 
   { id: "operations", slug: "operations", label: "Operations", icon: "Building2", permPrefix: "operations", subs: [
-    { slug: "assets", label: "Assets & property", features: [
-      f("assets", "Asset lifecycle", 4), f("property", "Property & leases", 4)] },
     { slug: "facilities", label: "Facilities & maintenance", features: [
       f("requests", "Requests & work orders", 4), f("preventive", "Preventive schedule", 4)] },
     { slug: "inventory", label: "Stores & inventory", features: [
       f("stock", "Stock", 4), f("movements", "Movements", 4), f("counts", "Stock counts", 4)] },
-    { slug: "institutions", label: "Institutions", features: [
-      f("profiles", "Profiles", 4), f("indicators", "Indicators & compliance", 4)] },
   ]},
 
-  // Fleet & Logistics: the diocese controls the register, custody, insurance and
+  // Assets: land and buildings, and the institutions the Church owns, sponsors or
+  // runs. Register and oversee only: no student or patient records (blueprint).
+  { id: "assets", slug: "assets", label: "Assets", icon: "Landmark", permPrefix: "assets", subs: [
+    { slug: "", label: "Overview", permission: "assets.register.view",
+      blurb: "Every property and institution in your scope: where it is, who holds title, who runs it, and what needs renewing.", features: [
+      f("overview", "Portfolio", 4, true), f("map", "Map", 4, true), f("expiring", "Expiring documents", 4, true)] },
+    { slug: "properties", label: "Properties", permission: "assets.register.view",
+      blurb: "Land and buildings: title, title holder, custodian, value, leases and title evidence.", features: [
+      f("register", "Property register", 4, true), f("valuations", "Valuations", 4, true), f("leases", "Leases & tenancies", 4, true),
+      f("documents", "Title & documents", 4, true)] },
+    { slug: "schools", label: "Schools", permission: "assets.register.view",
+      blurb: "Catholic-sponsored and church-owned schools: owner, sponsor and operator kept apart, registration, compliance and aggregate indicators only.", features: [
+      f("register", "School register", 4, true), f("compliance", "Compliance", 4, true), f("indicators", "Indicators", 4, true)] },
+    { slug: "health", label: "Health facilities", permission: "assets.register.view",
+      blurb: "Hospitals, health centres and dispensaries: KEPH level, licensing, SHA status, compliance and aggregate indicators only.", features: [
+      f("register", "Facility register", 4, true), f("compliance", "Licences & compliance", 4, true), f("indicators", "Indicators", 4, true)] },
+    { slug: "institutions", label: "Other institutions", permission: "assets.register.view",
+      blurb: "Children's homes, seminaries, retreat and social centres, media and other works.", features: [
+      f("register", "Institution register", 4, true), f("compliance", "Compliance", 4, true), f("indicators", "Indicators", 4, true)] },
+    { slug: "equipment", label: "Equipment & movables", features: [
+      f("register", "Equipment register", 4), f("depreciation", "Depreciation", 4), f("disposals", "Disposals", 4)] },
+  ]},
+
+  // Fleet: the diocese controls the register, custody, insurance and
   // disposal; parishes use the vehicles. Live positions come from a tracking API.
-  { id: "fleet", slug: "fleet", label: "Fleet & Logistics", icon: "Truck", permPrefix: "fleet", subs: [
-    { slug: "", label: "Fleet", permission: "fleet.vehicle.view",
+  { id: "fleet", slug: "fleet", label: "Fleet", icon: "Truck", permPrefix: "fleet", subs: [
+    { slug: "", label: "Vehicles", permission: "fleet.vehicle.view",
       blurb: "Every vehicle, where it is now, who holds it, what it is worth and whether it is insured.", features: [
       f("map", "Live map", 4, true), f("vehicles", "Vehicles", 4, true), f("valuations", "Valuations", 4, true),
       f("custody", "Custody", 4, true), f("tracking", "Tracking devices", 4, true)] },

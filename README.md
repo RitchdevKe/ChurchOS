@@ -11,7 +11,7 @@ Blueprint v0.1* (4 Dec 2026).
 
 | Area | State |
 |---|---|
-| App shell: 11 modules in fixed order (the blueprint's 10 plus Fleet & Logistics) (about 5 submodules each, features as tabs), rounded header and sidebar, brand palette | Built |
+| App shell: 12 modules in fixed order (the blueprint's 10 plus Assets and Fleet) (about 5 submodules each, features as tabs), rounded header and sidebar, brand palette | Built |
 | Tenants with Postgres row-level security (forced), restricted `churchos_app` DB role | Built |
 | Org hierarchy with effective-dated relationships and history-safe transfers | Built |
 | Legal owners, financial entities and org units kept as separate concepts | Built |
@@ -21,8 +21,9 @@ Blueprint v0.1* (4 Dec 2026).
 | Sign-in (scrypt), sessions (hashed tokens), TOTP MFA for privileged roles | Built |
 | Append-only, hash-chained audit trail with verification | Built |
 | **Settings module, end to end** (below) | Built |
-| **Fleet & Logistics: Fleet and Insurance, end to end** (below) | Built |
-| Cross-tenant isolation, authorisation, settings and fleet tests | Written |
+| **Assets: properties, schools, health facilities, other institutions, end to end** (below) | Built |
+| **Fleet: Vehicles and Insurance, end to end** (below) | Built |
+| Cross-tenant isolation, authorisation, settings, assets and fleet tests | Written |
 | Phase 2: collections → verification → allocation → remittance → accounting | Next |
 
 ### Settings (role-based administration)
@@ -37,11 +38,30 @@ Blueprint v0.1* (4 Dec 2026).
 | Integrations | M-Pesa, bank feeds, SMS, email, WhatsApp | Only non-secret settings and a secrets-manager reference are stored; secrets are refused |
 | Audit trail | Filters, tamper check, CSV export | Viewing and exporting are themselves audited |
 
-### Fleet & Logistics
+### Assets
 
 | Submodule | Features | Key rules |
 |---|---|---|
-| Fleet | Live map of Kenya, vehicle register and details, valuations, custody, tracking devices | Diocese controls the register, custody and insurance; parishes see only vehicles in their custody. Legal owner, books and custodian are separate fields. Custody, valuations and GPS positions are never rewritten. Live location is sensitive: only fleet roles see it (with MFA), and viewing it is audited |
+| Overview | Portfolio figures, map of every property and institution, expiring documents | Values are the latest valuation, not book value (that belongs to Accounting) |
+| Properties | Register, valuations, leases & tenancies, title & documents, details page | Title holder (legal owner), books (financial entity) and custodian are separate fields. One title number, one property. Title gaps (allotment letter, sale agreement, no documents, disputed) are flagged. Valuations are never edited. The lease register is not rent invoicing (that belongs to Finance) |
+| Schools, Health facilities, Other institutions | Register, compliance coverage, aggregate indicators, details page | Owner, sponsor, operator and reporting unit are separate fields. School-only and health-only fields (curriculum, KEPH level, beds, SHA status) are enforced per kind in the database. Indicators are counts per term, quarter or year, never student or patient records |
+| Equipment & movables | Planned (Phase 4) | |
+
+Documents (title deeds, licences, certificates) are never deleted or edited: a renewal is a new record that replaces the old one, which stays as history.
+Registers, leases and indicators are never deleted either; their status changes instead. Parishes and institution administrators see only what reports
+to their unit; diocesan read access does not grant edit rights.
+
+An existing demo database can get the assets demo data without a reset:
+
+```powershell
+npm run db:seed:assets
+```
+
+### Fleet
+
+| Submodule | Features | Key rules |
+|---|---|---|
+| Vehicles | Live map of Kenya, vehicle register and details, valuations, custody, tracking devices | Diocese controls the register, custody and insurance; parishes see only vehicles in their custody. Legal owner, books and custodian are separate fields. Custody, valuations and GPS positions are never rewritten. Live location is sensitive: only fleet roles see it (with MFA), and viewing it is audited |
 | Insurance | Overview, policies, renewals & expected premiums, claims, premium rates | Expected premium = approved rate × latest valuation (minimum premium applies) + extensions + training levy + PCF levy + stamp duty, every line shown. Rates are versioned, cite their source and need a second approver. Policies are cancelled, never edited, and cannot overlap. Whoever reports a claim cannot accept its settlement (enforced in the database) |
 | Trips & logistics, Fuel & servicing | Planned (Phase 4) | |
 
@@ -139,6 +159,7 @@ isolation. The demo password is set by `SEED_DEMO_PASSWORD` in `.env`, or the de
 | `kambi@mwangaza.demo` | Outstation Collection Officer | Kambi Outstation only | No |
 | `fleet@mwangaza.demo` | Diocesan Fleet / Asset Officer | Whole diocese | Yes |
 | `fleet.stjoseph@mwangaza.demo` | Parish Fleet / Operations Officer | St. Joseph Parish (and its outstations) | Yes |
+| `institutions.stjoseph@mwangaza.demo` | Institution Administrator (compliance and indicators) | Works reporting to St. Joseph Parish | No |
 
 Privileged accounts are asked to set up an authenticator app on first sign-in.
 
@@ -149,7 +170,7 @@ Mto Outstation moved from St. Monica to Holy Family on 1 June 2026, which shows 
 ```
 db/migrations/        SQL migrations (schema, RLS, triggers, functions)
 scripts/              migrate / seed CLIs and their shared libraries
-src/lib/modules.ts    the 10 modules, their submodules and features (tabs)
+src/lib/modules.ts    the 12 modules, their submodules and features (tabs)
 src/app/(app)/        signed-in pages: one folder per module, _sections/ holds tab content
 src/app/login, mfa/   sign-in and two-step verification
 src/components/shell  header, sidebar, app shell

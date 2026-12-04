@@ -1,7 +1,7 @@
 import { FeaturePage } from "@/components/FeaturePage";
 import { OverviewSection, PoliciesSection, RenewalsSection, ClaimsSection, RatesSection } from "../_sections/Insurance";
 
-export const metadata = { title: "Insurance · Fleet & Logistics" };
+export const metadata = { title: "Insurance · Fleet" };
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const { tab } = await searchParams;
