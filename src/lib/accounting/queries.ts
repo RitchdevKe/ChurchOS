@@ -48,7 +48,7 @@ export async function postableAccounts(tx: Tx, entityId: string) {
 }
 
 export type JournalRow = {
-  id: string; number: string | null; journal_date: string; source_module: string; memo: string; evidence_ref: string | null; status: string;
+  id: string; number: string | null; journal_date: string; source_module: string; source_record_id: string | null; memo: string; evidence_ref: string | null; status: string;
   reversal_of: string | null; reversed_by: string | null; created_by: string; created_by_name: string | null; posted_by_name: string | null;
   submitted_by_name: string | null; posted_at: Date | null; submitted_at: Date | null; created_at: Date; returned_note: string | null;
   total_minor: string; lines: number; period_name: string | null;
@@ -56,7 +56,7 @@ export type JournalRow = {
 
 export async function listJournals(tx: Tx, entityId: string, opts: { status?: string; id?: string; limit?: number } = {}): Promise<JournalRow[]> {
   return tx<JournalRow[]>`
-    SELECT j.id, j.number, j.journal_date::text, j.source_module, j.memo, j.evidence_ref, j.status, j.reversal_of, j.reversed_by,
+    SELECT j.id, j.number, j.journal_date::text, j.source_module, j.source_record_id, j.memo, j.evidence_ref, j.status, j.reversal_of, j.reversed_by,
            j.created_by, cu.display_name AS created_by_name, pu.display_name AS posted_by_name, su.display_name AS submitted_by_name,
            j.posted_at, j.submitted_at, j.created_at, j.returned_note,
            coalesce((SELECT sum(debit_minor) FROM journal_lines l WHERE l.journal_id = j.id), 0)::text AS total_minor,

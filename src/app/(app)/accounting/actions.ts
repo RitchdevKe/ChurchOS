@@ -8,6 +8,7 @@ import { audit } from "@/lib/audit/log";
 import { ForbiddenError, type Principal } from "@/lib/rbac/authz";
 import { canOnEntity, periodFor, type Entity } from "@/lib/accounting/queries";
 import { ACCOUNT_TYPES, CHURCH_CHART, SUBTYPES, type AccountType } from "@/lib/accounting/catalog";
+import { nextJournalNumber } from "@/lib/accounting/numbering";
 import { checkLines, fiscalYearPeriods, linesFromForm, reverseLines, type Line } from "@/lib/accounting/journal";
 import { readQuickBooks, mapQuickBooksType, type QbAccount } from "@/lib/accounting/quickbooks";
 import type { ActionResult } from "@/components/ActionForm";
@@ -348,21 +349,6 @@ export async function submitJournal(journalId: string, _: ActionResult, _f: Form
   });
 }
 
-async function nextNumber(tx: Tx, entityId: string, journalDate: string) {
-  const year = Number(journalDate.slice(0, 4));
-  const [rule] = await tx<{ params: { prefix?: string; padding?: number } }[]>`
-    SELECT params FROM policy_rules WHERE kind = 'numbering' AND code = 'journal' AND status = 'approved'
-       AND valid_from <= ${journalDate}::date AND (valid_to IS NULL OR valid_to > ${journalDate}::date)
-     ORDER BY version DESC LIMIT 1`;
-  const prefix = (rule?.params.prefix ?? "JNL").replace(/[^A-Z0-9]/gi, "").slice(0, 8) || "JNL";
-  const pad = Math.min(Math.max(rule?.params.padding ?? 5, 3), 8);
-  const [seq] = await tx<{ last_value: number }[]>`
-    INSERT INTO journal_sequences (tenant_id, financial_entity_id, year, last_value) VALUES (app_tenant_id(), ${entityId}, ${year}, 1)
-    ON CONFLICT (tenant_id, financial_entity_id, year) DO UPDATE SET last_value = journal_sequences.last_value + 1
-    RETURNING last_value`;
-  return `${prefix}-${year}-${String(seq.last_value).padStart(pad, "0")}`;
-}
-
 /** The checker approves and posts. The database refuses it if they prepared it. */
 export async function approveJournal(journalId: string, _: ActionResult, _f: FormData): Promise<ActionResult> {
   return accountingAction("accounting.journal.approve", PATHS, async (ctx, tx) => {
@@ -377,7 +363,7 @@ export async function approveJournal(journalId: string, _: ActionResult, _f: For
     const period = await periodFor(tx, j.financial_entity_id, j.journal_date);
     if (!period) throw new UserError(`No accounting period covers ${j.journal_date}.`);
     if (period.status !== "open") throw new UserError(`${period.name} is closed. Return the journal so it can be re-dated, or reopen the period.`);
-    const number = await nextNumber(tx, j.financial_entity_id, j.journal_date);
+    const number = await nextJournalNumber(tx, j.financial_entity_id, j.journal_date);
     await tx`UPDATE journals SET status = 'posted', posted_at = now(), posted_by = ${ctx.user.id}, period_id = ${period.id}, number = ${number}
              WHERE id = ${journalId}`;
     await audit(tx, { action: "accounting.journal.post", entityType: "journals", entityId: journalId, actorUserId: ctx.user.id,

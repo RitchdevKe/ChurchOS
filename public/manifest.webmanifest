@@ -1,0 +1,10 @@
+{
+  "name": "Church OS",
+  "short_name": "Church OS",
+  "description": "Diocesan finance and administration",
+  "start_url": "/finance/collections",
+  "display": "standalone",
+  "background_color": "#E6F0FA",
+  "theme_color": "#174A7C",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

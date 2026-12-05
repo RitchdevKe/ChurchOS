@@ -4,6 +4,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: { default: "Church OS", template: "%s · Church OS" },
   description: "Diocese-centred finance, administration and operations platform",
+  manifest: "/manifest.webmanifest",
 };
 
 export const viewport: Viewport = { themeColor: "#174A7C", width: "device-width", initialScale: 1 };

@@ -7,7 +7,7 @@ Blueprint v0.1* (4 Dec 2026).
 > Register once. Operate across modules. Configure centrally. Account for each financial entity
 > correctly. Report everywhere the user is authorised.
 
-## Status: Phase 1 (Foundation) built; Phase 2 started (accounting core)
+## Status: Phase 1 (Foundation) built; Phase 2 started (accounting core, collections)
 
 | Area | State |
 |---|---|
@@ -24,8 +24,9 @@ Blueprint v0.1* (4 Dec 2026).
 | **Assets: properties, schools, health facilities, other institutions, end to end** (below) | Built |
 | **Fleet: Vehicles and Insurance, end to end** (below) | Built |
 | **Accounting core: chart of accounts, QuickBooks import, journals, ledger, trial balance, periods** (below) | Built |
-| Cross-tenant isolation, authorisation, settings, assets, fleet and accounting tests | Written |
-| Phase 2 next: collections (outstation capture → parish verification → posting), allocation and remittance, budgets, cash and bank, first reports | Next |
+| **Collections: outstation capture (works offline), parish verification, posting to the parish books** (below) | Built |
+| Cross-tenant isolation, authorisation, settings, assets, fleet, accounting and collections tests | Written |
+| Phase 2 next: allocation and remittance, budgets, cash and bank, first reports | Next |
 
 ### Accounting (Phase 2 core)
 
@@ -48,6 +49,24 @@ An existing demo database can get the accounting demo data without a reset:
 
 ```powershell
 npm run db:seed:accounting
+```
+
+### Collections (Finance)
+
+| Feature | What it does | Key rules |
+|---|---|---|
+| Capture | Outstation or parish officer records a collection: date, service, who counted, lines by category and how it was received (cash, M-Pesa, bank, cheque) | Works offline: entries are kept on the device and sent when the connection returns, each showing whether it is saved on the device, synced, submitted, verified or posted. A device reference makes sending twice harmless. The same unit, date and service is flagged as a possible duplicate; a batch the parish already has is never overwritten. Submitting needs a connection |
+| Verification | The parish office checks each submitted batch against the deposit slip or M-Pesa statement, then verifies, returns it with a note, or posts it | Whoever captured or submitted a batch cannot verify it (enforced in the database). Verification records the deposit reference. Lines are frozen once submitted; a returned batch is corrected and submitted again. Batches are cancelled, never deleted, and every step is kept in the batch history |
+| Posting | A verified batch becomes a posted journal in the parish books: money received by method against each category's account | Uses the posting mappings (Accounting > Chart of accounts > Posting mappings), never typed lines. A category tied to a restricted fund (e.g. building, charity) always posts to that fund (Canon 1267 §3). Money held for others (Peter's Pence) posts to a liability. The journal links back to the batch. Closed periods refuse it |
+| Consolidation | Totals by unit and status, and by category and method, for a date range | Diocesan staff see every parish but cannot verify or post |
+| Categories | The Diocese's collection categories and any fund each must go to | Categories are archived, never deleted |
+
+Outstations have no expenditure capability. **Demo values to confirm:** the categories and mappings are demo configuration.
+
+An existing demo database can get the collections demo data without a reset:
+
+```powershell
+npm run db:seed:collections
 ```
 
 ### Settings (role-based administration)
@@ -185,6 +204,7 @@ isolation. The demo password is set by `SEED_DEMO_PASSWORD` in `.env`, or the de
 | `fleet.stjoseph@mwangaza.demo` | Parish Fleet / Operations Officer | St. Joseph Parish (and its outstations) | Yes |
 | `institutions.stjoseph@mwangaza.demo` | Institution Administrator (compliance and indicators) | Works reporting to St. Joseph Parish | No |
 | `accounts.stjoseph@mwangaza.demo` | Parish Accountant (prepares journals; the parish priest approves) | St. Joseph Parish books | Yes |
+| `collections.stjoseph@mwangaza.demo` | Outstation Collection Officer (parish Masses; the parish office verifies) | St. Joseph Parish and its outstations | No |
 
 Privileged accounts are asked to set up an authenticator app on first sign-in.
 

@@ -17,7 +17,8 @@
     "test:watch": "vitest",
     "db:seed:fleet": "tsx scripts/seed-fleet.ts",
     "db:seed:assets": "tsx scripts/seed-assets.ts",
-    "db:seed:accounting": "tsx scripts/seed-accounting.ts"
+    "db:seed:accounting": "tsx scripts/seed-accounting.ts",
+    "db:seed:collections": "tsx scripts/seed-collections.ts"
   },
   "engines": {
     "node": ">=20"

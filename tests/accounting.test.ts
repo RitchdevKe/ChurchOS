@@ -243,8 +243,11 @@ describe("books scope", () => {
     expect(can(acc, "accounting.period.administer")).toBe(false);
     expect(canOnEntity(dfa, "accounting.period.administer", await entity(FE.stJoseph))).toBe(true);
   });
-  it("a parish financial administrator has no accounting rights", async () => {
+  it("a parish financial administrator can read its parish books but not prepare, approve or configure them", async () => {
     const p = await principal(U.finSJ);
-    expect(canOnEntity(p, "accounting.journal.view", await entity(FE.stJoseph))).toBe(false);
+    expect(canOnEntity(p, "accounting.journal.view", await entity(FE.stJoseph))).toBe(true);
+    expect(canOnEntity(p, "accounting.journal.view", await entity(FE.holyFamily))).toBe(false);
+    for (const perm of ["accounting.journal.create", "accounting.journal.approve", "accounting.account.configure", "accounting.period.configure"])
+      expect(canOnEntity(p, perm, await entity(FE.stJoseph))).toBe(false);
   });
 });

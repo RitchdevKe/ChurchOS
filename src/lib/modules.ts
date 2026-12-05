@@ -39,8 +39,10 @@ export const MODULES: ModuleDef[] = [
   ]},
 
   { id: "finance", slug: "finance", label: "Finance", icon: "Wallet", permPrefix: "finance", subs: [
-    { slug: "collections", label: "Collections", features: [
-      f("capture", "Capture", 2), f("verification", "Verification", 2), f("consolidation", "Consolidation", 2)] },
+    { slug: "collections", label: "Collections", permission: "finance.collection.view",
+      blurb: "Sunday and special collections from every outstation and parish: captured on the spot (even offline), verified by the parish against the deposit, then posted to the parish books.", features: [
+      f("capture", "Capture", 2, true), f("verification", "Verification", 2, true), f("consolidation", "Consolidation", 2, true),
+      f("categories", "Categories", 2, true)] },
     { slug: "allocations", label: "Allocations & remittances", features: [
       f("rules", "Allocation rules", 2), f("remittances", "Remittances", 2), f("settlement", "Receipt confirmation", 2)] },
     { slug: "income", label: "Income & receipts", features: [
@@ -67,7 +69,7 @@ export const MODULES: ModuleDef[] = [
   { id: "accounting", slug: "accounting", label: "Accounting", icon: "BookOpen", permPrefix: "accounting", subs: [
     { slug: "chart-of-accounts", label: "Chart of accounts", permission: "accounting.journal.view",
       blurb: "The accounts of each set of books. Start from the church template, or bring your chart and opening balances across from QuickBooks.", features: [
-      f("accounts", "Accounts", 2, true), f("import", "QuickBooks import", 2, true), f("mappings", "Posting mappings", 2)] },
+      f("accounts", "Accounts", 2, true), f("import", "QuickBooks import", 2, true), f("mappings", "Posting mappings", 2, true)] },
     { slug: "journals", label: "Journals & ledger", permission: "accounting.journal.view",
       blurb: "Balanced double-entry journals: prepared by one person, approved and posted by another. Posted entries are never edited; they are reversed.", features: [
       f("journals", "Journals", 2, true), f("ledger", "General ledger", 2, true), f("trial-balance", "Trial balance", 2, true)] },

@@ -49,6 +49,7 @@ export const PERMISSIONS: PermDef[] = [
   p("finance.collection.reject", "Reject / return collection batches"),
   p("finance.collection.post", "Post verified collections to accounting"),
   p("finance.collection.export", "Export collection data"),
+  p("finance.collection.configure", "Maintain collection categories"),
   p("finance.allocation_rule.view", "View allocation rules"),
   p("finance.allocation_rule.configure", "Draft allocation rule versions"),
   p("finance.allocation_rule.approve", "Approve allocation rule versions"),
@@ -144,7 +145,7 @@ export const ROLES: RoleDef[] = [
     requiresMfa: true,
     // Visibility over parishes does NOT include verifying parish collections.
     permissions: [...ALL_VIEW, "finance.allocation_rule.configure", "finance.remittance.verify",
-      "finance.budget.create", "finance.collection.export", "reports.report.export",
+      "finance.budget.create", "finance.collection.export", "finance.collection.configure", "reports.report.export",
       "expenditure.request.create", "settings.policy.approve",
       "fleet.insurance.approve", "fleet.claim.approve",
       // Checker for diocesan manual journals; reopening a closed period is elevated.
@@ -181,7 +182,8 @@ export const ROLES: RoleDef[] = [
     description: "Parish collections, budgets, remittances, expenditure and accounting workflows.",
     requiresMfa: true,
     permissions: ["dashboard.dashboard.view", "registration.org_unit.view", "registration.fund.view",
-      "registration.financial_entity.view", "finance.collection.view", "finance.collection.verify",
+      "registration.financial_entity.view", "finance.collection.view", "finance.collection.create", "finance.collection.edit_draft",
+      "finance.collection.submit", "finance.collection.verify", "accounting.journal.view",
       "finance.collection.reject", "finance.collection.post", "finance.collection.export",
       "finance.allocation_rule.view", "finance.remittance.view", "finance.remittance.create",
       "finance.remittance.pay", "finance.budget.view", "finance.budget.create",

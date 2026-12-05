@@ -3,6 +3,7 @@ import { hashPassword } from "../../src/lib/auth/password";
 import { PERMISSIONS, ROLES } from "../../src/lib/rbac/catalogue";
 import { seedAssets } from "./seed-assets";
 import { seedAccounting } from "./seed-accounting";
+import { seedCollections } from "./seed-collections";
 
 /**
  * Demo seed data. Everything here is FICTIONAL: the dioceses, parishes,
@@ -457,6 +458,7 @@ export async function seed(adminUrl: string, opts: { password?: string; admin?: 
       await seedFleet(t, { T1, u1, fes, trustees: trustees.id, smJuridic: smJuridic.id, r1, users1, pBishop, pPriestSJ, user, person, assign });
       await seedAssets(t, { T1, u1, fes, trustees: trustees.id, smJuridic: smJuridic.id, r1, users1, user, person, assign });
       await seedAccounting(t, { T1, u1, fes, r1, users1, user, person, assign });
+      await seedCollections(t, { T1, u1, fes, r1, users1, user, person, assign });
 
       result.tenants.mwangaza = { id: T1, units: u1, fes, users: users1 };
 
@@ -472,6 +474,7 @@ export async function seed(adminUrl: string, opts: { password?: string; admin?: 
         VALUES (${T2}, 'St. Paul Parish', 'FE-SP', 'parish', ${u2.stPaul}) RETURNING id`;
       await t`INSERT INTO funds (tenant_id, financial_entity_id, name, code, restriction, purpose, allows_general_allocation)
               VALUES (${T2}, ${feT2.id}, 'General Fund', 'GEN', 'unrestricted', 'Ordinary parish operations', true)`;
+      await t`INSERT INTO collection_categories (tenant_id, code, name, kind, sort_order) VALUES (${T2}, 'SUN', 'Sunday offertory', 'offertory', 10)`;
       const r2 = await seedRoles(t, T2);
       const users2: Record<string, string> = {};
       users2.admin = await user(T2, "admin@tumaini.demo", "Tumaini System Admin");

@@ -17,6 +17,7 @@ const TENANT_TABLES = [
   "vehicles", "vehicle_custodians", "vehicle_valuations", "vehicle_positions", "insurance_policies", "insurance_claims", "claim_events",
   "properties", "property_valuations", "property_leases", "institutions", "institution_indicators", "asset_documents",
   "ledger_accounts", "accounting_periods", "period_events", "journal_sequences", "journals", "journal_lines",
+  "collection_categories", "posting_mappings", "document_sequences", "collection_batches", "collection_lines", "collection_batch_events",
 ];
 
 let data: SeedResult;

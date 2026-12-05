@@ -76,6 +76,9 @@ export async function migrate(opts: { adminUrl: string; appPassword: string; res
       GRANT DELETE ON role_permissions TO ${APP_ROLE};
       -- Draft journal lines are replaced while editing; a trigger refuses it once the journal leaves draft.
       DO $g$ BEGIN IF to_regclass('journal_lines') IS NOT NULL THEN GRANT DELETE ON journal_lines TO ${APP_ROLE}; END IF; END $g$;
+      DO $g$ BEGIN IF to_regclass('collection_lines') IS NOT NULL THEN GRANT DELETE ON collection_lines TO ${APP_ROLE}; END IF; END $g$;
+      -- A posting mapping can be cleared; it only says where future postings go.
+      DO $g$ BEGIN IF to_regclass('posting_mappings') IS NOT NULL THEN GRANT DELETE ON posting_mappings TO ${APP_ROLE}; END IF; END $g$;
       REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM PUBLIC;
       GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO ${APP_ROLE};
     `);
