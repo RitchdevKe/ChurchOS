@@ -244,7 +244,9 @@ export const ROLES: RoleDef[] = [
     requiresMfa: true,
     // Drafts policy rules but never approves them (segregation of duties).
     permissions: ["dashboard.dashboard.view", ...ALL("settings.").filter((c) => !c.endsWith(".approve")), ...ALL("registration.")
-      .filter((c) => !c.startsWith("registration.person")), "assets.register.view"],
+      .filter((c) => !c.startsWith("registration.person")), "assets.register.view",
+      // View-only Fleet (register and insurance). Live locations stay with fleet roles.
+      "fleet.vehicle.view", "fleet.insurance.view"],
   },
 ];
 
