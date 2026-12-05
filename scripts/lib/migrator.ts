@@ -74,6 +74,8 @@ export async function migrate(opts: { adminUrl: string; appPassword: string; res
       -- No hard deletes anywhere by default; specific tables get DELETE only when a migration grants it.
       REVOKE DELETE ON ALL TABLES IN SCHEMA public FROM ${APP_ROLE};
       GRANT DELETE ON role_permissions TO ${APP_ROLE};
+      -- Draft journal lines are replaced while editing; a trigger refuses it once the journal leaves draft.
+      DO $g$ BEGIN IF to_regclass('journal_lines') IS NOT NULL THEN GRANT DELETE ON journal_lines TO ${APP_ROLE}; END IF; END $g$;
       REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM PUBLIC;
       GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO ${APP_ROLE};
     `);

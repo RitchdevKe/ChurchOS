@@ -13,12 +13,14 @@ export const PHASES: Record<number, string> = {
  * section. Features without a section yet show their planned phase.
  */
 export function FeaturePage({
-  moduleSlug, subSlug, tab, sections,
+  moduleSlug, subSlug, tab, sections, keep,
 }: {
   moduleSlug: string;
   subSlug: string;
   tab?: string;
   sections?: Record<string, () => React.ReactNode>;
+  /** Query values carried across tabs (e.g. the selected books). */
+  keep?: Record<string, string | undefined>;
 }) {
   const found = findSub(moduleSlug, subSlug);
   if (!found) notFound();
@@ -26,6 +28,7 @@ export function FeaturePage({
   const active: Feature = s.features.find((x) => x.slug === tab) ?? s.features.find((x) => x.ready) ?? s.features[0];
   const base = subSlug ? `/${m.slug}/${s.slug}` : `/${m.slug}`;
   const render = sections?.[active.slug];
+  const extra = Object.entries(keep ?? {}).filter(([, v]) => v).map(([k, v]) => `&${k}=${encodeURIComponent(v!)}`).join("");
 
   return (
     <>
@@ -42,7 +45,7 @@ export function FeaturePage({
           {s.features.map((x) => {
             const current = x.slug === active.slug;
             return (
-              <Link key={x.slug} href={`${base}?tab=${x.slug}`} aria-current={current ? "page" : undefined}
+              <Link key={x.slug} href={`${base}?tab=${x.slug}${extra}`} aria-current={current ? "page" : undefined}
                 className={`flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-bold transition
                   ${current ? "bg-ocean text-white" : "text-ocean/80 hover:bg-ice"}`}>
                 {current && <span className="h-1.5 w-1.5 rounded-full bg-mint" />}

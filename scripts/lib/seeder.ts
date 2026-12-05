@@ -2,6 +2,7 @@ import postgres from "postgres";
 import { hashPassword } from "../../src/lib/auth/password";
 import { PERMISSIONS, ROLES } from "../../src/lib/rbac/catalogue";
 import { seedAssets } from "./seed-assets";
+import { seedAccounting } from "./seed-accounting";
 
 /**
  * Demo seed data. Everything here is FICTIONAL: the dioceses, parishes,
@@ -455,6 +456,7 @@ export async function seed(adminUrl: string, opts: { password?: string; admin?: 
 
       await seedFleet(t, { T1, u1, fes, trustees: trustees.id, smJuridic: smJuridic.id, r1, users1, pBishop, pPriestSJ, user, person, assign });
       await seedAssets(t, { T1, u1, fes, trustees: trustees.id, smJuridic: smJuridic.id, r1, users1, user, person, assign });
+      await seedAccounting(t, { T1, u1, fes, r1, users1, user, person, assign });
 
       result.tenants.mwangaza = { id: T1, units: u1, fes, users: users1 };
 

@@ -16,7 +16,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "db:seed:fleet": "tsx scripts/seed-fleet.ts",
-    "db:seed:assets": "tsx scripts/seed-assets.ts"
+    "db:seed:assets": "tsx scripts/seed-assets.ts",
+    "db:seed:accounting": "tsx scripts/seed-accounting.ts"
   },
   "engines": {
     "node": ">=20"

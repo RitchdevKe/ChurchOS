@@ -7,7 +7,7 @@ Blueprint v0.1* (4 Dec 2026).
 > Register once. Operate across modules. Configure centrally. Account for each financial entity
 > correctly. Report everywhere the user is authorised.
 
-## Status: Phase 1 (Foundation)
+## Status: Phase 1 (Foundation) built; Phase 2 started (accounting core)
 
 | Area | State |
 |---|---|
@@ -23,8 +23,32 @@ Blueprint v0.1* (4 Dec 2026).
 | **Settings module, end to end** (below) | Built |
 | **Assets: properties, schools, health facilities, other institutions, end to end** (below) | Built |
 | **Fleet: Vehicles and Insurance, end to end** (below) | Built |
-| Cross-tenant isolation, authorisation, settings, assets and fleet tests | Written |
-| Phase 2: collections → verification → allocation → remittance → accounting | Next |
+| **Accounting core: chart of accounts, QuickBooks import, journals, ledger, trial balance, periods** (below) | Built |
+| Cross-tenant isolation, authorisation, settings, assets, fleet and accounting tests | Written |
+| Phase 2 next: collections (outstation capture → parish verification → posting), allocation and remittance, budgets, cash and bank, first reports | Next |
+
+### Accounting (Phase 2 core)
+
+| Submodule | Features | Key rules |
+|---|---|---|
+| Chart of accounts | Accounts per set of books (financial entity) with headers and sub-accounts, church chart template, account details and edit, **QuickBooks import** | Codes stay fixed; types: assets, liabilities, funds & net assets, income, expenses. Headers group and take no entries. An account with entries cannot change type; one with a balance cannot be archived. Accounts are never deleted |
+| Journals & ledger | Journals (draft → submitted → posted), line editor with running totals, journal details and trail, general ledger with running balance, trial balance as at any date | Every journal balances (enforced in the database when posting). Whoever prepares a journal cannot approve it. Posted journals are numbered, immutable and corrected only by a reversal, which is approved the same way. Journals are never deleted; a draft is discarded and kept |
+| Close & statements | Monthly periods per financial year (any start month), close in order, reopen with a reason, close history | Posting needs an open period that contains the date. A period cannot close while journals in it await approval. Reopening needs the Diocesan Financial Administrator and a recorded reason |
+
+**Moving from QuickBooks.** Export the *Account List* and the *Trial Balance* (as at the day before go-live) to CSV from
+QuickBooks Online or Desktop and import them under Chart of accounts > QuickBooks import. Accounts keep their QuickBooks names,
+numbers and "Parent:Child" hierarchy and are linked back, so importing again matches instead of duplicating. With an opening
+balance date, the balances arrive as a journal awaiting a second person's approval; any difference goes to Opening balance
+equity, as in QuickBooks, for review.
+
+**Demo values to confirm (decision D-07).** The account types, detail types and the church chart template are demo
+configuration. Each Diocese confirms its chart and accounting basis.
+
+An existing demo database can get the accounting demo data without a reset:
+
+```powershell
+npm run db:seed:accounting
+```
 
 ### Settings (role-based administration)
 
@@ -160,6 +184,7 @@ isolation. The demo password is set by `SEED_DEMO_PASSWORD` in `.env`, or the de
 | `fleet@mwangaza.demo` | Diocesan Fleet / Asset Officer | Whole diocese | Yes |
 | `fleet.stjoseph@mwangaza.demo` | Parish Fleet / Operations Officer | St. Joseph Parish (and its outstations) | Yes |
 | `institutions.stjoseph@mwangaza.demo` | Institution Administrator (compliance and indicators) | Works reporting to St. Joseph Parish | No |
+| `accounts.stjoseph@mwangaza.demo` | Parish Accountant (prepares journals; the parish priest approves) | St. Joseph Parish books | Yes |
 
 Privileged accounts are asked to set up an authenticator app on first sign-in.
 

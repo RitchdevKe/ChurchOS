@@ -65,17 +65,20 @@ export const MODULES: ModuleDef[] = [
   ]},
 
   { id: "accounting", slug: "accounting", label: "Accounting", icon: "BookOpen", permPrefix: "accounting", subs: [
-    { slug: "chart-of-accounts", label: "Chart of accounts", features: [
-      f("accounts", "Accounts", 2), f("mappings", "Posting mappings", 2)] },
-    { slug: "journals", label: "Journals & ledger", features: [
-      f("journals", "Journals", 2), f("ledger", "General ledger", 2), f("trial-balance", "Trial balance", 2)] },
+    { slug: "chart-of-accounts", label: "Chart of accounts", permission: "accounting.journal.view",
+      blurb: "The accounts of each set of books. Start from the church template, or bring your chart and opening balances across from QuickBooks.", features: [
+      f("accounts", "Accounts", 2, true), f("import", "QuickBooks import", 2, true), f("mappings", "Posting mappings", 2)] },
+    { slug: "journals", label: "Journals & ledger", permission: "accounting.journal.view",
+      blurb: "Balanced double-entry journals: prepared by one person, approved and posted by another. Posted entries are never edited; they are reversed.", features: [
+      f("journals", "Journals", 2, true), f("ledger", "General ledger", 2, true), f("trial-balance", "Trial balance", 2, true)] },
     { slug: "cash-bank", label: "Cash & bank", features: [
       f("cashbooks", "Cashbooks", 2), f("reconciliation", "Reconciliation", 2)] },
     { slug: "subledgers", label: "Subledgers & inter-entity", features: [
       f("payables", "Payables & receivables", 3), f("inter-entity", "Inter-entity", 2),
       f("fixed-assets", "Fixed assets", 4), f("tax", "Tax", 5)] },
-    { slug: "close", label: "Close & statements", features: [
-      f("periods", "Periods", 2), f("statements", "Statements", 2), f("consolidation", "Consolidation", 2)] },
+    { slug: "close", label: "Close & statements", permission: "accounting.period.view",
+      blurb: "Monthly accounting periods. A closed period takes no more postings; reopening needs higher authority and a recorded reason.", features: [
+      f("periods", "Periods", 2, true), f("statements", "Statements", 2), f("consolidation", "Consolidation", 2)] },
   ]},
 
   { id: "operations", slug: "operations", label: "Operations", icon: "Building2", permPrefix: "operations", subs: [
