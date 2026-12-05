@@ -12,8 +12,9 @@ import { ActionForm } from "@/components/ActionForm";
 import { RegistrationTag } from "@/components/RegistrationTag";
 import { Badge, Card, Field, NoAccess, Table, Td, btnDanger, btnMint, fmtDate, fmtDateTime, inputCls, labelCls } from "@/components/ui";
 import {
-  approveLease, cancelLease, closeLease, handOverLease, recordLeaseReceipt, rejectLease, takeBackLease, voidLeaseReceipt,
+  approveLease, cancelLease, closeLease, handOverLease, postLease, recordLeaseReceipt, rejectLease, takeBackLease, voidLeaseReceipt,
 } from "../../lease-actions";
+import { canOnEntity } from "@/lib/accounting/queries";
 import { Select, opts } from "../../_sections/fields";
 import { VoidControl } from "../../_sections/Logistics";
 import { lessee, lessor, rateText } from "../../_sections/Leasing";
@@ -35,12 +36,15 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     if (!exists) return null;
     const [l] = await listLeases(tx, p, { id });
     if (!l) return { l: null } as const;
-    const [events, receipts, odo] = await Promise.all([leaseEvents(tx, id), leaseReceipts(tx, id), odometers(tx, [l.vehicle_id])]);
-    return { l, events, receipts, odo: odo.get(l.vehicle_id) ?? null } as const;
+    const [events, receipts, odo, books] = await Promise.all([leaseEvents(tx, id), leaseReceipts(tx, id), odometers(tx, [l.vehicle_id]),
+      tx<{ id: string; name: string; reporting_org_unit_id: string | null }[]>`
+        SELECT fe.id, fe.name, fe.reporting_org_unit_id FROM org_unit_financial_entities m JOIN financial_entities fe ON fe.id = m.financial_entity_id
+         WHERE m.org_unit_id = ${l.org_unit_id} AND (m.valid_to IS NULL OR m.valid_to > current_date) ORDER BY m.valid_from DESC LIMIT 1`]);
+    return { l, events, receipts, odo: odo.get(l.vehicle_id) ?? null, books: books[0] ?? null } as const;
   });
   if (!data) notFound();
   if (!data.l) return <NoAccess />;
-  const { l, events, receipts, odo } = data;
+  const { l, events, receipts, odo, books } = data;
   const at = { orgUnitId: l.org_unit_id };
   const mine = l.requested_by === ctx.user.id;
   const st = LEASE_STATUS[l.status];
@@ -184,6 +188,22 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
                 confirm="Close this lease? Its money can no longer change.">
                 <Field label="Note (optional)" name="note" id="cl-note" maxLength={300} />
               </ActionForm>
+            </Card>
+          )}
+          {l.status === "closed" && due > 0n && (
+            <Card title="Books">
+              {l.journal_id ? (
+                <p className="text-sm">Posted to {l.books} as journal{" "}
+                  {can(p, "accounting.journal.view") ? <Link href={`/accounting/journals/${l.journal_id}`} className="font-bold text-ocean underline">{l.journal_number}</Link>
+                    : <span className="font-bold">{l.journal_number}</span>}
+                  {l.posted_at && <span className="text-xs text-ink/60"> · {fmtDateTime(l.posted_at, tz)}</span>}</p>
+              ) : books && canOnEntity(p, "accounting.journal.post", books) ? (
+                <>
+                  <p className="mb-3 text-sm text-ink/70">Not yet in the books. Posting debits the accounts the money came into and credits lease income{l.lessor_kind === "association" ? " held for the association" : ""}: {kes(due)} in {books.name}.</p>
+                  <ActionForm action={postLease.bind(null, id)} submitLabel="Post to the books" submitClassName={btnMint}
+                    confirm={`Post ${kes(due)} to ${books.name}? A posted journal is corrected only by reversal.`} />
+                </>
+              ) : <p className="text-sm text-ink/70">Closed, not yet posted{books ? ` to ${books.name}` : ""}. The accountant posts it.</p>}
             </Card>
           )}
           {["requested", "approved"].includes(l.status) && (mine || can(p, "fleet.lease.approve", at)) && can(p, "fleet.lease.create") && (

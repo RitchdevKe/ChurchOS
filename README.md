@@ -151,8 +151,9 @@ speed governor and PSV licence) are assumptions to confirm against current NTSA 
 
 **Who holds a vehicle.** Custody is held by a unit (parish, outstation, office), by an **institution** (e.g. a school bus), or
 nobody: **unallocated** (a new vehicle awaiting allocation, or the custodian died, was transferred or left the country).
-An institution's vehicle answers to the unit the institution reports to, so that parish and the Diocesan Financial
-Administrator keep oversight. An unallocated vehicle returns to the Diocese and cannot be booked for trips (enforced by the
+An institution's vehicle answers to the unit the institution reports to, so that parish (its priest, fleet officer and
+financial administrator) and the Diocesan Financial Administrator keep oversight. The parish financial administrator sees
+the parish's vehicles and their insurance read-only, with no live locations. An unallocated vehicle returns to the Diocese and cannot be booked for trips (enforced by the
 database). Fleet > Vehicles > Custody shows both lists. Custody history is never rewritten.
 
 **Associations and leasing.** Diocesan and parish associations are registered once (`ASSOC-…` in the registry) and can be
@@ -166,7 +167,8 @@ lease or an approved trip, and a trip while the vehicle is leased out. Handover 
 trips, fuel and services); the charge is computed per day, per km, per month, fixed or free, plus any extras with a reason.
 Deposits, payments and refunds carry an M-Pesa code or slip number and are voided rather than edited. A lease **closes only when
 the money received equals the amount due**. **Demo rules to confirm:** a part day counts as a day; a month is 30 days and a part
-month counts as a month. Lease income is **not yet posted to the books**.
+month counts as a month. A closed lease is **posted to the books** of the unit it answers to by an accountant (see
+*Posting to the books* below).
 
 **Live map in the demo.** Seeded positions are a fixed snapshot, so after a day vehicles show "No signal 24h+" and nothing
 moves until a tracking provider (or a test script) posts to the tracking API. The map needs `fleet.tracking.view` (fleet roles);
@@ -195,7 +197,18 @@ bill's own currency with the exchange rate used, so the KES amount is known. Wha
 approved by another within their approval limit (above the Financial Administrator's limit, the Bishop decides) and paid by a
 third, who records the reference; the database refuses the same person in two of those steps. Each expense carries the books
 that pay it. What a sponsor or a scheme pays directly is recorded for oversight without approval. Opening a student's file or an
-expense is audited (sensitive personal data). Payments are **not yet posted to the books** automatically.
+expense is audited (sensitive personal data). A paid expense is **posted to the books** by an accountant (see below).
+
+**Posting to the books (welfare and leasing).** Like collections, these post through posting mappings set per books under
+Accounting > Chart of accounts > Posting mappings, so nobody types journal lines. A paid welfare expense debits the account
+for its category (in KES, at the bill's rate) and credits the account it was paid from; what a sponsor or scheme paid directly
+is not posted. A closed lease debits the accounts its money came into, net of refunds, and credits lease income: one account
+for vehicles the Diocese or a parish holds, another (with an optional fund) for vehicles an association holds, so the
+association's money stays apart. Posting is a separate step, by someone who may post journals in those books (the Diocesan
+or parish accountant); each record posts once, in an open period, and its journal links back to it. A posted journal is
+corrected only by reversal. The church chart template now includes 2050 Association money held, 4065 Vehicle hire income,
+5110 Clergy education & formation and 5120 Clergy medical care & insurance; the demo maps them in the Curia (and St. Joseph,
+for leasing) books. An existing demo database can get them with `npm run db:seed:posting`.
 
 Roles: the **Clergy Welfare Officer** keeps the records and raises expenses; the **Diocesan Financial Administrator** and the
 **Bishop** approve; the **Diocesan Accountant** records payments; the Vicar General and auditors view. Parish roles see nothing here.

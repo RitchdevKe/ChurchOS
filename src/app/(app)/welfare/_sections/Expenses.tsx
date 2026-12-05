@@ -77,6 +77,7 @@ export async function ExpensesSection({ domain }: { domain: "education" | "healt
   const mineToDecide = awaiting.filter((e) => e.requested_by !== ctx.user.id && can(p, "welfare.expense.approve", { orgUnitId: e.org_unit_id, financialEntityId: e.financial_entity_id }));
   const diocesePaid = data.yearRows.filter((e) => e.paid_by === "diocese");
   const othersPaid = data.yearRows.filter((e) => e.paid_by !== "diocese");
+  const unposted = data.yearRows.filter((e) => e.status === "paid" && !e.journal_id);
   const limit = data.open[0] ? approvalLimit(p.grants, "welfare.expense.approve", { orgUnitId: data.open[0].org_unit_id, financialEntityId: data.open[0].financial_entity_id }) : undefined;
   const cats = domain === "education" ? EDUCATION_CATEGORIES : HEALTH_CATEGORIES;
   const payers: Record<string, string> = domain === "education" ? { diocese: PAID_BY.diocese, sponsor: PAID_BY.sponsor, self: PAID_BY.self }
@@ -90,7 +91,8 @@ export async function ExpensesSection({ domain }: { domain: "education" | "healt
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label="Awaiting approval" value={awaiting.length} hint={mineToDecide.length ? `${mineToDecide.length} for you to decide` : undefined} />
         <Stat label="Approved, to pay" value={toPay.length} hint={toPay.length ? money(sumKes(toPay)) : undefined} />
-        <Stat label={`Paid by the Diocese, ${year}`} value={money(sumKes(diocesePaid))} />
+        <Stat label={`Paid by the Diocese, ${year}`} value={money(sumKes(diocesePaid))}
+          hint={unposted.length ? `${unposted.length} paid, not yet posted to the books` : diocesePaid.length ? "All posted to the books" : undefined} />
         <Stat label={domain === "education" ? `Paid by sponsors, ${year}` : `Paid by schemes, ${year}`} value={money(sumKes(othersPaid))} />
       </div>
       <Card title="Open">

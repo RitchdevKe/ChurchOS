@@ -220,17 +220,18 @@ export async function LeaseMoneySection({ from, to }: { from?: string; to?: stri
     r.leases++; r.amount += BigInt(l.amount_due_minor);
     byLessor.set(k, r);
   }
+  const unposted = leases.filter((l) => l.status === "closed" && !l.journal_id && BigInt(l.amount_due_minor) > 0n);
   const totalOwed = owing.reduce((a, l) => a + balance(l), 0n);
   const totalClosed = closed.reduce((a, l) => a + BigInt(l.amount_due_minor), 0n);
 
   return (
     <div className="space-y-5">
-      <SectionIntro text="What each lease charges and what has been received against it (deposits, payments and refunds, with M-Pesa codes or slip numbers). A lease closes only when the money received equals the amount due. Lease income is not yet posted to the books; record it in Collections or a journal until posting rules for leasing are configured." />
+      <SectionIntro text="What each lease charges and what has been received against it (deposits, payments and refunds, with M-Pesa codes or slip numbers). A lease closes only when the money received equals the amount due. Once a lease is closed, the accountant posts it to the books of the unit it answers to, using the leasing posting mappings (Accounting > Chart of accounts > Posting mappings)." />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label="Owed on returned leases" value={kes(totalOwed)} hint={`${owing.length} lease(s)`} />
         <Stat label="Deposits held on open leases" value={kes(held.reduce((a, l) => a + BigInt(l.received_minor), 0n))} />
         <Stat label="Settled in the period" value={kes(totalClosed)} hint={`${closed.length} closed lease(s)`} />
-        <Stat label="Lessors earning" value={byLessor.size} />
+        <Stat label="Closed, not yet posted" value={unposted.length} hint={unposted.length ? kes(unposted.reduce((a, l) => a + BigInt(l.amount_due_minor), 0n)) : undefined} />
       </div>
       <Card title="Money due">
         <Table head={["Lease", "Vehicle", "Lessee", "Returned", "Due", "Received", "Balance"]} empty="Nothing owed on returned leases.">
@@ -244,6 +245,18 @@ export async function LeaseMoneySection({ from, to }: { from?: string; to?: stri
           ))}
         </Table>
       </Card>
+      {unposted.length > 0 && (
+        <Card title="Closed, not yet posted to the books">
+          <Table head={["Lease", "Vehicle", "From → to", "Closed", "Amount"]}>
+            {unposted.map((l) => (
+              <tr key={l.id}>
+                <Td><LeaseLink id={l.id} number={l.number} /></Td><Td>{l.registration_no}</Td><Td>{lessor(l)} → {lessee(l)}</Td>
+                <Td>{fmtDate(l.closed_at, tz)}</Td><Td className="tabular-nums font-bold">{kes(l.amount_due_minor)}</Td>
+              </tr>
+            ))}
+          </Table>
+        </Card>
+      )}
       <Card>
         <form className="flex flex-wrap items-end gap-3" method="get">
           <input type="hidden" name="tab" value="money" />
@@ -261,7 +274,7 @@ export async function LeaseMoneySection({ from, to }: { from?: string; to?: stri
         </Table>
       </Card>
       <Card title="Closed leases">
-        <Table head={["Lease", "Vehicle", "From → to", "Distance", "Charge", "Extras", "Total"]} empty="None in this period.">
+        <Table head={["Lease", "Vehicle", "From → to", "Distance", "Charge", "Extras", "Total", "Journal"]} empty="None in this period.">
           {closed.map((l) => (
             <tr key={l.id}>
               <Td><LeaseLink id={l.id} number={l.number} /><div className="text-xs text-ink/60">{fmtDate(l.closed_at, tz)}</div></Td>
@@ -269,6 +282,7 @@ export async function LeaseMoneySection({ from, to }: { from?: string; to?: stri
               <Td className="tabular-nums">{l.distance_km == null ? "-" : `${l.distance_km.toLocaleString("en-KE")} km`}</Td>
               <Td className="tabular-nums">{kes(l.charge_minor)}</Td><Td className="tabular-nums">{kes(l.extra_charges_minor)}</Td>
               <Td className="tabular-nums font-bold">{kes(l.amount_due_minor)}</Td>
+              <Td className="text-xs">{l.journal_number ?? (BigInt(l.amount_due_minor) > 0n ? <span className="text-amber-700">Not posted</span> : "-")}</Td>
             </tr>
           ))}
         </Table>

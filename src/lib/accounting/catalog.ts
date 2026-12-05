@@ -46,7 +46,7 @@ export const JOURNAL_STATUS: Record<string, { label: string; tone: "mint" | "oce
 };
 export const SOURCE_LABEL: Record<string, string> = {
   manual: "Manual journal", opening_balance: "Opening balances", reversal: "Reversal", collections: "Collections",
-  remittances: "Remittances", expenditure: "Expenditure", payroll: "Payroll",
+  remittances: "Remittances", expenditure: "Expenditure", payroll: "Payroll", welfare: "Welfare", fleet_leasing: "Fleet leasing",
 };
 
 /** Signed balance on the account's normal side (positive = normal). */
@@ -84,6 +84,7 @@ export const CHURCH_CHART: TemplateAccount[] = [
   { code: "2020", name: "Remittances due to diocese", type: "liability", subtype: "other_current_liability", parent: "2000" },
   { code: "2030", name: "Peter's Pence held for remittance", type: "liability", subtype: "other_current_liability", parent: "2000" },
   { code: "2040", name: "Statutory deductions payable", type: "liability", subtype: "other_current_liability", parent: "2000" },
+  { code: "2050", name: "Association money held", type: "liability", subtype: "other_current_liability", parent: "2000" },
   { code: "3000", name: "Funds", type: "net_assets", subtype: "accumulated_fund", header: true },
   { code: "3010", name: "General (unrestricted) fund", type: "net_assets", subtype: "accumulated_fund", parent: "3000" },
   { code: "3020", name: "Restricted funds", type: "net_assets", subtype: "restricted_fund", parent: "3000" },
@@ -95,6 +96,7 @@ export const CHURCH_CHART: TemplateAccount[] = [
   { code: "4040", name: "Donations & gifts", type: "income", subtype: "donation", parent: "4000" },
   { code: "4050", name: "Development / building fund contributions", type: "income", subtype: "donation", parent: "4000" },
   { code: "4060", name: "Rental income", type: "income", subtype: "rental", parent: "4000" },
+  { code: "4065", name: "Vehicle hire income", type: "income", subtype: "rental", parent: "4000" },
   { code: "4090", name: "Other income", type: "income", subtype: "other_income", parent: "4000" },
   { code: "5000", name: "Expenses", type: "expense", subtype: "other_expense", header: true },
   { code: "5010", name: "Clergy support & stipends", type: "expense", subtype: "personnel", parent: "5000" },
@@ -106,4 +108,6 @@ export const CHURCH_CHART: TemplateAccount[] = [
   { code: "5070", name: "Fuel & motor vehicle running", type: "expense", subtype: "other_expense", parent: "5000" },
   { code: "5080", name: "Diocesan assessment", type: "expense", subtype: "transfer", parent: "5000" },
   { code: "5090", name: "Bank charges", type: "expense", subtype: "administration", parent: "5000" },
+  { code: "5110", name: "Clergy education & formation", type: "expense", subtype: "personnel", parent: "5000" },
+  { code: "5120", name: "Clergy medical care & insurance", type: "expense", subtype: "personnel", parent: "5000" },
 ];

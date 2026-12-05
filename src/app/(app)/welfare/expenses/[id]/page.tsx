@@ -10,7 +10,8 @@ import { ActionForm } from "@/components/ActionForm";
 import { RegistrationTag } from "@/components/RegistrationTag";
 import { Badge, Card, Field, NoAccess, btnDanger, btnMint, fmtDate, fmtDateTime, inputCls, labelCls } from "@/components/ui";
 import { Select, opts } from "@/app/(app)/fleet/_sections/fields";
-import { approveExpense, cancelExpense, payExpense, rejectExpense } from "../../actions";
+import { approveExpense, cancelExpense, payExpense, postWelfareExpense, rejectExpense } from "../../actions";
+import { canOnEntity } from "@/lib/accounting/queries";
 
 export const metadata = { title: "Welfare expense · Welfare" };
 
@@ -30,13 +31,14 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     const [e] = await listExpenses(tx, p, { id });
     if (!e) return { e: null } as const;
     const events = await expenseEvents(tx, id);
+    const [fe] = await tx<{ unit: string | null }[]>`SELECT reporting_org_unit_id AS unit FROM financial_entities WHERE id = ${e.financial_entity_id}`;
     await audit(tx, { action: "welfare.expense.view_record", entityType: "welfare_expenses", entityId: id, actorUserId: ctx.user.id,
       details: { number: e.number } });
-    return { e, events } as const;
+    return { e, events, booksUnit: fe?.unit ?? null } as const;
   });
   if (!data) notFound();
   if (!data.e) return <NoAccess />;
-  const { e, events } = data;
+  const { e, events, booksUnit } = data;
   const at = { orgUnitId: e.org_unit_id, financialEntityId: e.financial_entity_id };
   const mine = e.requested_by === ctx.user.id;
   const st = EXPENSE_STATUS[e.status];
@@ -143,8 +145,22 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
               {e.paid_at && <li>Payment recorded by {e.paid_by_name}, {fmtDateTime(e.paid_at, tz)}</li>}
               {e.cancelled_at && <li>Cancelled {fmtDateTime(e.cancelled_at, tz)}</li>}
             </ul>
-            <p className="mt-2 text-xs text-ink/60">Payments are not yet posted to the books automatically; the accountant records the journal.</p>
           </Card>
+          {e.status === "paid" && (
+            <Card title="Books">
+              {e.journal_id ? (
+                <p className="text-sm">Posted to {e.books} as journal{" "}
+                  <Link href={`/accounting/journals/${e.journal_id}`} className="font-bold text-ocean underline">{e.journal_number}</Link>
+                  {e.posted_at && <span className="text-xs text-ink/60"> · {fmtDateTime(e.posted_at, tz)}</span>}</p>
+              ) : canOnEntity(p, "accounting.journal.post", { id: e.financial_entity_id, reporting_org_unit_id: booksUnit }) ? (
+                <>
+                  <p className="mb-3 text-sm text-ink/70">Not yet in the books. Posting debits the account for {CATEGORY_LABEL[e.category] ?? e.category} and credits the account it was paid from, {money(e.amount_kes_minor)} in {e.books}, using the posting mappings.</p>
+                  <ActionForm action={postWelfareExpense.bind(null, id)} submitLabel="Post to the books" submitClassName={btnMint}
+                    confirm={`Post ${money(e.amount_kes_minor)} to ${e.books}? A posted journal is corrected only by reversal.`} />
+                </>
+              ) : <p className="text-sm text-ink/70">Paid, not yet posted to {e.books}. The accountant posts it.</p>}
+            </Card>
+          )}
         </aside>
       </div>
     </>

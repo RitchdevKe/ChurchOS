@@ -9,8 +9,12 @@ import { parseMoneyToMinor } from "@/lib/settings/guards";
 import { nextDocumentNumber } from "@/lib/accounting/numbering";
 import { todayIn } from "@/lib/fleet/queries";
 import { booksFor, rootUnit } from "@/lib/welfare/queries";
+import { canOnEntity } from "@/lib/accounting/queries";
+import { mappingsFor, postSourceJournal } from "@/lib/accounting/post-source";
+import { describeSourceKey, welfareJournal } from "@/lib/accounting/source-posting";
+import { dateIn } from "@/lib/fleet/ops";
 import {
-  EDUCATION_CATEGORIES, FUNDING, HEALTH_CATEGORIES, LEVELS, PAID_BY, PAYMENT_METHODS, REPORT_KINDS, SCHEME_KINDS, STUDENT_TYPES,
+  CATEGORY_LABEL, EDUCATION_CATEGORIES, FUNDING, HEALTH_CATEGORIES, LEVELS, PAID_BY, PAYMENT_METHODS, REPORT_KINDS, SCHEME_KINDS, STUDENT_TYPES,
   approvalLimit, money, parseRate,
 } from "@/lib/welfare/catalog";
 import type { AppContext } from "@/lib/auth/session";
@@ -387,3 +391,37 @@ export async function endCover(coverId: string, _: ActionResult, form: FormData)
   });
 }
 
+
+// ---------------------------------------------------------------------------
+// Posting a paid expense to the books
+// ---------------------------------------------------------------------------
+/** Post a paid expense: debit its category's account, credit how it was paid, in KES. Once only. */
+export async function postWelfareExpense(expenseId: string, _: ActionResult, _f: FormData): Promise<ActionResult> {
+  return run("accounting.journal.post", [...ALL, `/welfare/expenses/${expenseId}`, "/accounting/journals"], async (ctx, tx) => {
+    const [e] = await tx<{ number: string; status: string; category: string; payment_method: string | null; payment_ref: string | null;
+      amount_kes_minor: string; org_unit_id: string; financial_entity_id: string; paid_at: Date | null; journal_id: string | null; person: string;
+      fe_name: string; fe_unit: string | null }[]>`
+      SELECT x.number, x.status, x.category, x.payment_method, x.payment_ref, x.amount_kes_minor::text, x.org_unit_id, x.financial_entity_id,
+             x.paid_at, x.journal_id, trim(coalesce(p.title || ' ', '') || p.full_name) AS person, fe.name AS fe_name, fe.reporting_org_unit_id AS fe_unit
+        FROM welfare_expenses x JOIN persons p ON p.id = x.person_id JOIN financial_entities fe ON fe.id = x.financial_entity_id
+       WHERE x.id = ${expenseId} FOR UPDATE OF x`;
+    if (!e) throw new UserError("That expense does not exist.");
+    if (!canOnEntity(ctx.principal, "accounting.journal.post", { id: e.financial_entity_id, reporting_org_unit_id: e.fe_unit }))
+      throw new UserError(`You cannot post journals in ${e.fe_name}.`);
+    if (e.status !== "paid") throw new UserError("Only a paid expense is posted. What a sponsor or scheme paid directly is not the Diocese's money.");
+    if (e.journal_id) throw new UserError(`Expense ${e.number} is already posted.`);
+    const built = welfareJournal({ category: e.category, categoryLabel: CATEGORY_LABEL[e.category] ?? e.category, method: e.payment_method!,
+      amountKes: BigInt(e.amount_kes_minor), person: e.person, orgUnitId: e.org_unit_id }, await mappingsFor(tx, e.financial_entity_id, "welfare"));
+    if ("missing" in built) {
+      throw new UserError(`${e.fe_name} does not say where to post ${built.missing.map((k) => describeSourceKey(k, { ...CATEGORY_LABEL, ...PAYMENT_METHODS })).join(" and ")}. Set it under Accounting > Chart of accounts > Posting mappings.`);
+    }
+    const j = await postSourceJournal(tx, { entityId: e.financial_entity_id, entityName: e.fe_name, date: dateIn(e.paid_at!, ctx.tenant.timezone),
+      module: "welfare", recordId: expenseId, memo: `Welfare ${e.number}: ${CATEGORY_LABEL[e.category] ?? e.category}, ${e.person}`, evidence: e.payment_ref,
+      lines: built.lines, userId: ctx.user.id });
+    await tx`UPDATE welfare_expenses SET journal_id = ${j.id}, posted_at = now(), posted_by = ${ctx.user.id} WHERE id = ${expenseId}`;
+    await expenseEvent(tx, expenseId, "paid", "paid", ctx.user.id, `Posted to the books as journal ${j.number}`);
+    await audit(tx, { action: "welfare.expense.post", entityType: "welfare_expenses", entityId: expenseId, actorUserId: ctx.user.id,
+      details: { number: e.number, journal: j.number, amount_kes_minor: e.amount_kes_minor } });
+    return `Expense ${e.number} posted as journal ${j.number}.`;
+  });
+}

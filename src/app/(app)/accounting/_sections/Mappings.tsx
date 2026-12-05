@@ -4,6 +4,10 @@ import { METHODS } from "@/lib/collections/catalog";
 import { ActionForm } from "@/components/ActionForm";
 import { Card, NoAccess, SectionIntro, inputCls } from "@/components/ui";
 import { saveCollectionMappings } from "@/app/(app)/finance/actions";
+import { saveSourceMappings } from "@/app/(app)/accounting/mapping-actions";
+import { LEASE_INCOME_KEYS, LEASE_METHOD_KEYS, WELFARE_METHOD_KEYS } from "@/lib/accounting/source-posting";
+import { EDUCATION_CATEGORIES, HEALTH_CATEGORIES, PAYMENT_METHODS as WELFARE_METHODS } from "@/lib/welfare/catalog";
+import { RECEIPT_METHODS } from "@/lib/fleet/leasing";
 import { BooksPicker, NoBooks, booksCtx } from "./common";
 
 const BASE = "/accounting/chart-of-accounts";
@@ -17,7 +21,13 @@ export async function MappingsSection({ fe }: { fe?: string }) {
     funds: (await fundsAndUnits(tx, entity.id)).funds,
     categories: await listCategories(tx),
     mappings: await collectionMappings(tx, entity.id),
+    others: await tx<{ source_module: string; mapping_key: string; account_id: string; fund_id: string | null }[]>`
+      SELECT source_module, mapping_key, account_id, fund_id FROM posting_mappings
+       WHERE financial_entity_id = ${entity.id} AND source_module IN ('welfare', 'fleet_leasing')`,
   }));
+  const other = (module: string) => new Map(data.others.filter((m) => m.source_module === module).map((m) => [m.mapping_key, m]));
+  const wmap = other("welfare"), lmap = other("fleet_leasing");
+  const expenseAccts = data.accounts.filter((a) => ["expense", "asset"].includes(a.account_type));
   const canEdit = may("accounting.account.configure");
   const map = new Map(data.mappings.map((m) => [m.mapping_key, m]));
   const assets = data.accounts.filter((a) => a.account_type === "asset");
@@ -75,6 +85,64 @@ export async function MappingsSection({ fe }: { fe?: string }) {
               </table>
             </div>
             <p className="mt-2 text-xs text-ink/60">Use a liability account for money held for someone else, such as Peter&apos;s Pence held for remittance to the Diocese.</p>
+          </Card>
+        </ActionForm>
+      )}
+      {data.accounts.length > 0 && (
+        <ActionForm action={saveSourceMappings.bind(null, "welfare", entity.id)} submitLabel="Save welfare mappings" resetOnSuccess={false} readOnly={!canEdit} className="space-y-5">
+          <Card title="Welfare: paid expenses">
+            <p className="mb-3 text-sm text-ink/70">A paid welfare expense debits the account for its category (in KES, at the bill&apos;s rate) and credits the account it was paid from. What a sponsor or scheme pays directly is not posted.</p>
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
+              {WELFARE_METHOD_KEYS.map((m) => (
+                <div key={m}><p className="mb-1 text-xs font-bold uppercase tracking-wider text-ocean/80">Paid by {WELFARE_METHODS[m]}</p>{sel(`map[method:${m}]`, assets, wmap.get(`method:${m}`)?.account_id)}</div>
+              ))}
+            </div>
+            <div className="mt-4 overflow-x-auto rounded-xl border border-ice-200">
+              <table className="w-full min-w-[640px] text-left text-sm">
+                <thead className="bg-ocean text-xs uppercase tracking-wider text-white"><tr><th className="px-3 py-2">Category</th><th className="px-3 py-2">Account</th><th className="px-3 py-2">Fund</th></tr></thead>
+                <tbody className="divide-y divide-ice-200 bg-white">
+                  {Object.entries({ ...EDUCATION_CATEGORIES, ...HEALTH_CATEGORIES }).map(([c, label]) => {
+                    const k = `category:${c}`;
+                    return (
+                      <tr key={c}>
+                        <td className="px-3 py-2 font-semibold">{label}<div className="text-xs font-normal text-ink/50">{c in EDUCATION_CATEGORIES ? "Education" : "Health"}</div></td>
+                        <td className="px-3 py-2">{sel(`map[${k}]`, expenseAccts, wmap.get(k)?.account_id)}</td>
+                        <td className="px-3 py-2">
+                          <select name={`fund[${k}]`} defaultValue={wmap.get(k)?.fund_id ?? ""} disabled={!canEdit} aria-label={`${label} fund`} className={inputCls}>
+                            <option value="">No fund</option>
+                            {data.funds.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+                          </select>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        </ActionForm>
+      )}
+      {data.accounts.length > 0 && (
+        <ActionForm action={saveSourceMappings.bind(null, "fleet_leasing", entity.id)} submitLabel="Save leasing mappings" resetOnSuccess={false} readOnly={!canEdit} className="space-y-5">
+          <Card title="Fleet leasing: closed leases">
+            <p className="mb-3 text-sm text-ink/70">A closed lease debits the accounts its money came into (net of refunds) and credits lease income. Use a separate account, or a fund, for vehicles an association holds, so the association&apos;s money stays apart from the Diocese&apos;s.</p>
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+              {LEASE_METHOD_KEYS.map((m) => (
+                <div key={m}><p className="mb-1 text-xs font-bold uppercase tracking-wider text-ocean/80">Received by {RECEIPT_METHODS[m]}</p>{sel(`map[method:${m}]`, assets, lmap.get(`method:${m}`)?.account_id)}</div>
+              ))}
+            </div>
+            <div className="mt-4 grid gap-4 md:grid-cols-2">
+              {Object.entries(LEASE_INCOME_KEYS).map(([k, label]) => (
+                <div key={k} className="rounded-xl border border-ice-200 bg-white p-3">
+                  <p className="mb-2 text-sm font-bold">Income: {label.toLowerCase()}</p>
+                  {sel(`map[income:${k}]`, credits, lmap.get(`income:${k}`)?.account_id)}
+                  <select name={`fund[income:${k}]`} defaultValue={lmap.get(`income:${k}`)?.fund_id ?? ""} disabled={!canEdit} aria-label={`Fund for ${label}`} className={`${inputCls} mt-2`}>
+                    <option value="">No fund</option>
+                    {data.funds.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+                  </select>
+                </div>
+              ))}
+            </div>
           </Card>
         </ActionForm>
       )}

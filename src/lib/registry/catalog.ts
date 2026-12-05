@@ -113,7 +113,7 @@ export const TABLE_TRACE: Record<string, Trace> = {
 
   // Fleet
   vehicle_custodians: { via: [["vehicle_id", "vehicle"], ["org_unit_id", "org_unit"], ["person_id", "person"], ["institution_id", "institution"], ["association_id", "association"]] },
-  vehicle_leases: { via: [["vehicle_id", "vehicle"], ["org_unit_id", "org_unit"], ["lessor_association_id", "association"], ["lessee_association_id", "association"], ["lessee_org_unit_id", "org_unit"], ["requested_by", "user"]] },
+  vehicle_leases: { via: [["vehicle_id", "vehicle"], ["org_unit_id", "org_unit"], ["lessor_association_id", "association"], ["lessee_association_id", "association"], ["lessee_org_unit_id", "org_unit"], ["requested_by", "user"], ["financial_entity_id", "financial_entity"]] },
   vehicle_lease_events: { via: [["lease_id", "vehicle_leases"]] },
   vehicle_lease_receipts: { via: [["lease_id", "vehicle_leases"]] },
   vehicle_valuations: { via: [["vehicle_id", "vehicle"]] },

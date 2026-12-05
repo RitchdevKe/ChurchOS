@@ -191,7 +191,9 @@ export const ROLES: RoleDef[] = [
       "registration.fund.view", "finance.remittance.view", "finance.collection.view", "reports.report.view",
       "reports.report.export",
       // Records payment of approved welfare expenses (a third person after the requester and approver).
-      "welfare.study.view", "welfare.health.view", "welfare.expense.pay"],
+      "welfare.study.view", "welfare.health.view", "welfare.expense.pay",
+      // Sees leases so closed ones can be posted to the books.
+      "fleet.lease.view"],
   },
   {
     code: "finance_council_member", name: "Diocesan Finance Council member",
@@ -230,7 +232,9 @@ export const ROLES: RoleDef[] = [
       "expenditure.request.view", "expenditure.request.create", "reports.report.view", "assets.register.view",
       "registration.registry.view",
       // Oversight of association vehicles in the parish; records lease money received.
-      "registration.association.view", "fleet.lease.view", "fleet.lease_receipt.create"],
+      "registration.association.view", "fleet.lease.view", "fleet.lease_receipt.create",
+      // Oversight of the parish's vehicles, including those held by institutions reporting to the parish (read only, no live locations).
+      "fleet.vehicle.view", "fleet.insurance.view"],
   },
   {
     code: "parish_accountant", name: "Parish Accountant",
@@ -238,7 +242,9 @@ export const ROLES: RoleDef[] = [
     requiresMfa: true,
     permissions: ["dashboard.dashboard.view", "accounting.journal.view", "accounting.journal.create",
       "accounting.journal.post", "accounting.journal.reverse", "accounting.period.view", "accounting.period.configure", "accounting.account.configure",
-      "finance.collection.view", "registration.fund.view", "reports.report.view"],
+      "finance.collection.view", "registration.fund.view", "reports.report.view",
+      // Sees the parish's leases so closed ones can be posted to the books.
+      "fleet.lease.view"],
   },
   {
     code: "outstation_collection_officer", name: "Outstation Collection Officer",

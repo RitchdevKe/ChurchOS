@@ -1,5 +1,5 @@
 import type { Tx } from "@/lib/db";
-import { scopeFor, type Principal } from "@/lib/rbac/authz";
+import { entityFilter, scopeFor, type Principal } from "@/lib/rbac/authz";
 
 const unitsFor = (p: Principal, permission: string) => {
   const s = scopeFor(p, permission);
@@ -38,11 +38,15 @@ export type LeaseRow = {
   handover_note: string | null; returned_at: Date | null; return_odometer: number | null; return_note: string | null;
   distance_km: number | null; charge_units: string | null; charge_minor: string | null; extra_charges_minor: string | null;
   extra_charges_note: string | null; amount_due_minor: string; received_minor: string; closed_at: Date | null; cancelled_at: Date | null;
+  journal_id: string | null; journal_number: string | null; posted_at: Date | null; books: string | null;
 };
 
-/** Leases the principal may see (scope: the unit answering for the vehicle). */
+/**
+ * Leases the principal may see: scope is the unit answering for the vehicle, or (for roles scoped to
+ * books, such as accountants) the books that unit keeps.
+ */
 export async function listLeases(tx: Tx, p: Principal, o: { status?: string[]; id?: string; associationId?: string; limit?: number } = {}) {
-  const units = unitsFor(p, "fleet.lease.view");
+  const f = entityFilter(p, "fleet.lease.view");
   return tx<LeaseRow[]>`
     SELECT l.id, l.number, l.vehicle_id, v.registration_no, v.make, v.model, v.usage_class, l.direction, l.lessor_kind,
            lu.name AS lessor_unit, la.name AS lessor_association, l.lessor_association_id, l.lessee_kind, l.lessee_association_id,
@@ -51,8 +55,11 @@ export async function listLeases(tx: Tx, p: Principal, o: { status?: string[]; i
            l.requested_by, ru.display_name AS requested_by_name, l.requested_at, l.decided_by, du.display_name AS decided_by_name,
            l.decided_at, l.decision_note, l.handed_over_at, l.handover_odometer, l.handover_note, l.returned_at, l.return_odometer,
            l.return_note, l.distance_km, l.charge_units::text, l.charge_minor::text, l.extra_charges_minor::text, l.extra_charges_note,
-           l.amount_due_minor::text, lease_received(l.id)::text AS received_minor, l.closed_at, l.cancelled_at
+           l.amount_due_minor::text, lease_received(l.id)::text AS received_minor, l.closed_at, l.cancelled_at,
+           l.journal_id, jn.number AS journal_number, l.posted_at, bk.name AS books
       FROM vehicle_leases l
+      LEFT JOIN journals jn ON jn.id = l.journal_id
+      LEFT JOIN financial_entities bk ON bk.id = l.financial_entity_id
       JOIN vehicles v ON v.id = l.vehicle_id
       JOIN org_units o ON o.id = l.org_unit_id
       LEFT JOIN org_units lu ON lu.id = l.lessor_org_unit_id
@@ -61,7 +68,9 @@ export async function listLeases(tx: Tx, p: Principal, o: { status?: string[]; i
       LEFT JOIN org_units eu ON eu.id = l.lessee_org_unit_id
       LEFT JOIN users ru ON ru.id = l.requested_by
       LEFT JOIN users du ON du.id = l.decided_by
-     WHERE (${units}::uuid[] IS NULL OR l.org_unit_id = ANY(${units}::uuid[]))
+     WHERE (${f.all} OR l.org_unit_id = ANY(${f.units}::uuid[])
+            OR EXISTS (SELECT 1 FROM org_unit_financial_entities m WHERE m.org_unit_id = l.org_unit_id
+                        AND (m.valid_to IS NULL OR m.valid_to > current_date) AND m.financial_entity_id = ANY(${f.entities}::uuid[])))
        AND (${o.status ?? null}::text[] IS NULL OR l.status = ANY(${o.status ?? null}::text[]))
        AND (${o.id ?? null}::uuid IS NULL OR l.id = ${o.id ?? null}::uuid)
        AND (${o.associationId ?? null}::uuid IS NULL OR l.lessor_association_id = ${o.associationId ?? null}::uuid

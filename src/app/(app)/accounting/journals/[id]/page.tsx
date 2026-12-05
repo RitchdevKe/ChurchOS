@@ -97,6 +97,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
               {j.submitted_at && <li><span className="font-bold text-ocean">Submitted</span> by {j.submitted_by_name}<div className="text-xs text-ink/50">{fmtDateTime(j.submitted_at)}</div></li>}
               {j.posted_at && <li><span className="font-bold text-ocean">Approved and posted</span> by {j.posted_by_name}<div className="text-xs text-ink/50">{fmtDateTime(j.posted_at)}</div></li>}
               {j.source_module === "collections" && j.source_record_id && <li>From <Link href={`/finance/collections/${j.source_record_id}`} className="font-bold text-ocean underline">the collection batch</Link></li>}
+              {j.source_module === "welfare" && j.source_record_id && <li>From <Link href={`/welfare/expenses/${j.source_record_id}`} className="font-bold text-ocean underline">the welfare expense</Link></li>}
+              {j.source_module === "fleet_leasing" && j.source_record_id && <li>From <Link href={`/fleet/leases/${j.source_record_id}`} className="font-bold text-ocean underline">the vehicle lease</Link></li>}
               {original && <li>Reverses <Link href={`/accounting/journals/${original.id}`} className="font-bold text-ocean underline">{original.number}</Link></li>}
               {reversal && <li>{reversal.status === "posted" ? "Reversed by" : "Reversal pending:"} <Link href={`/accounting/journals/${reversal.id}`} className="font-bold text-ocean underline">{reversal.number ?? "awaiting approval"}</Link></li>}
             </ol>

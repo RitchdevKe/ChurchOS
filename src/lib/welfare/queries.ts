@@ -71,7 +71,7 @@ export type ExpenseRow = {
   fx_rate: string; amount_kes_minor: string; paid_by: string; status: string; requested_by: string; requested_by_name: string;
   requested_at: Date; decided_by: string | null; decided_by_name: string | null; decided_at: Date | null; decision_note: string | null;
   paid_by_user: string | null; paid_by_name: string | null; paid_at: Date | null; payment_method: string | null; payment_ref: string | null;
-  cancelled_at: Date | null;
+  cancelled_at: Date | null; journal_id: string | null; journal_number: string | null; posted_at: Date | null;
 };
 
 /** Welfare expenses the principal may see: education needs study view, health needs health view. */
@@ -85,8 +85,10 @@ export async function listExpenses(tx: Tx, p: Principal, o: {
            e.scheme_id, ms.name AS scheme, e.org_unit_id, e.financial_entity_id, fe.name AS books, e.description, e.payee, e.invoice_ref, e.incurred_on::text, e.currency,
            e.amount_minor::text, e.fx_rate::text, e.amount_kes_minor::text, e.paid_by, e.status, e.requested_by,
            ru.display_name AS requested_by_name, e.requested_at, e.decided_by, du.display_name AS decided_by_name, e.decided_at,
-           e.decision_note, e.paid_by_user, pu.display_name AS paid_by_name, e.paid_at, e.payment_method, e.payment_ref, e.cancelled_at
+           e.decision_note, e.paid_by_user, pu.display_name AS paid_by_name, e.paid_at, e.payment_method, e.payment_ref, e.cancelled_at,
+           e.journal_id, jn.number AS journal_number, e.posted_at
       FROM welfare_expenses e
+      LEFT JOIN journals jn ON jn.id = e.journal_id
       JOIN persons pe ON pe.id = e.person_id
       LEFT JOIN study_programmes s ON s.id = e.programme_id
       LEFT JOIN medical_schemes ms ON ms.id = e.scheme_id

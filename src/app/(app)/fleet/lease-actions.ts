@@ -13,6 +13,9 @@ import { kes } from "@/lib/fleet/catalog";
 import {
   ASSOCIATION_KINDS, LESSEE_KINDS, RATE_BASES, RECEIPT_KINDS, RECEIPT_METHODS, leaseCharge,
 } from "@/lib/fleet/leasing";
+import { canOnEntity } from "@/lib/accounting/queries";
+import { mappingsFor, postSourceJournal } from "@/lib/accounting/post-source";
+import { describeSourceKey, leaseJournal } from "@/lib/accounting/source-posting";
 import type { AppContext } from "@/lib/auth/session";
 import type { ActionResult } from "@/components/ActionForm";
 import type { Tx } from "@/lib/db";
@@ -386,5 +389,47 @@ export async function closeLease(leaseId: string, _: ActionResult, form: FormDat
     await audit(tx, { action: "fleet.lease.close", entityType: "vehicle_leases", entityId: leaseId, actorUserId: ctx.user.id,
       details: { number: l.number, amount_due_minor: l.amount_due_minor } });
     return `Lease ${l.number} closed: ${kes(due)} settled.`;
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Posting a closed lease to the books
+// ---------------------------------------------------------------------------
+/**
+ * Post a closed lease to the books of the unit it answers to: debit how the money came in (net of
+ * refunds), credit lease income (the association's account and fund when an association holds the
+ * vehicle). Once only.
+ */
+export async function postLease(leaseId: string, _: ActionResult, _f: FormData): Promise<ActionResult> {
+  return run("accounting.journal.post", [...leasePaths(leaseId), "/accounting/journals"], async (ctx, tx) => {
+    const l = await lockLease(tx, leaseId);
+    const [x] = await tx<{ lessor_kind: string; lessor: string; closed_at: Date | null; journal_id: string | null; unit: string }[]>`
+      SELECT l.lessor_kind, coalesce(a.name, o.name) AS lessor, l.closed_at, l.journal_id, u.name AS unit
+        FROM vehicle_leases l LEFT JOIN associations a ON a.id = l.lessor_association_id LEFT JOIN org_units o ON o.id = l.lessor_org_unit_id
+        JOIN org_units u ON u.id = l.org_unit_id WHERE l.id = ${leaseId}`;
+    if (l.status !== "closed") throw new UserError("Only a closed lease is posted: its money received must first equal the amount due.");
+    if (x.journal_id) throw new UserError(`Lease ${l.number} is already posted.`);
+    const [fe] = await tx<{ id: string; name: string; reporting_org_unit_id: string | null }[]>`
+      SELECT fe.id, fe.name, fe.reporting_org_unit_id FROM org_unit_financial_entities m JOIN financial_entities fe ON fe.id = m.financial_entity_id
+       WHERE m.org_unit_id = ${l.org_unit_id} AND (m.valid_to IS NULL OR m.valid_to > current_date) ORDER BY m.valid_from DESC LIMIT 1`;
+    if (!fe) throw new UserError(`${x.unit} has no books to post to.`);
+    if (!canOnEntity(ctx.principal, "accounting.journal.post", fe)) throw new UserError(`You cannot post journals in ${fe.name}.`);
+    const receipts = await tx<{ kind: string; method: string; amount_minor: string; reference: string }[]>`
+      SELECT kind, method, amount_minor::text, reference FROM vehicle_lease_receipts WHERE lease_id = ${leaseId} AND voided_at IS NULL ORDER BY received_on`;
+    const built = leaseJournal({ lessorKind: x.lessor_kind, lessor: x.lessor, amountDue: BigInt(l.amount_due_minor), orgUnitId: l.org_unit_id,
+      receipts: receipts.map((r) => ({ kind: r.kind, method: r.method, amount: BigInt(r.amount_minor) })) }, await mappingsFor(tx, fe.id, "fleet_leasing"));
+    if ("missing" in built) {
+      if (built.missing.includes("balance")) throw new UserError("The money received no longer equals the amount due.");
+      throw new UserError(`${fe.name} does not say where to post ${built.missing.map((k) => describeSourceKey(k, RECEIPT_METHODS)).join(" and ")}. Set it under Accounting > Chart of accounts > Posting mappings.`);
+    }
+    if (built.total === 0n) throw new UserError("Nothing to post: the lease was free of charge.");
+    const j = await postSourceJournal(tx, { entityId: fe.id, entityName: fe.name, date: dateIn(x.closed_at!, ctx.tenant.timezone), module: "fleet_leasing",
+      recordId: leaseId, memo: `Lease ${l.number}: ${l.registration_no} hired from ${x.lessor}`, evidence: receipts.map((r) => r.reference).join(", ").slice(0, 120) || null,
+      lines: built.lines, userId: ctx.user.id });
+    await tx`UPDATE vehicle_leases SET financial_entity_id = ${fe.id}, journal_id = ${j.id}, posted_at = now(), posted_by = ${ctx.user.id} WHERE id = ${leaseId}`;
+    await leaseEvent(tx, leaseId, "closed", "closed", ctx.user.id, `Posted to ${fe.name} as journal ${j.number}`);
+    await audit(tx, { action: "fleet.lease.post_books", entityType: "vehicle_leases", entityId: leaseId, actorUserId: ctx.user.id,
+      details: { number: l.number, journal: j.number, financial_entity_id: fe.id, amount_minor: l.amount_due_minor } });
+    return `Lease ${l.number} posted to ${fe.name} as journal ${j.number}.`;
   });
 }
