@@ -10,6 +10,8 @@ export default defineConfig({
     setupFiles: ["./tests/setup.ts"],
     fileParallelism: false,
     testTimeout: 30000,
+    // Each file builds a fresh, fully seeded database in beforeAll.
+    hookTimeout: 120000,
   },
   resolve: { alias: { "@": path.resolve(__dirname, "src") } },
 });

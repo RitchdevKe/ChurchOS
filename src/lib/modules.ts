@@ -124,10 +124,12 @@ export const MODULES: ModuleDef[] = [
       blurb: "Cover status, renewals priced from the latest valuation, claims from accident to settlement, and premium rates.", features: [
       f("overview", "Overview", 4, true), f("policies", "Policies", 4, true), f("renewals", "Renewals & premiums", 4, true),
       f("claims", "Claims", 4, true), f("rates", "Premium rates", 4, true)] },
-    { slug: "logistics", label: "Trips & logistics", features: [
-      f("requests", "Trip requests", 4), f("trips", "Trip log", 4), f("drivers", "Drivers & licences", 4)] },
-    { slug: "upkeep", label: "Fuel & servicing", features: [
-      f("fuel", "Fuel", 4), f("servicing", "Servicing", 4), f("inspection", "Inspection & licensing", 4)] },
+    { slug: "logistics", label: "Trips & logistics", permission: "fleet.trip.view",
+      blurb: "Trip requests approved by a second person, the trip log with odometer readings, and drivers with their NTSA licences.", features: [
+      f("requests", "Trip requests", 4, true), f("trips", "Trip log", 4, true), f("drivers", "Drivers & licences", 4, true)] },
+    { slug: "upkeep", label: "Fuel & servicing", permission: "fleet.upkeep.view",
+      blurb: "Fuel and consumption, servicing and repairs with what is due next, and inspections, speed governors and permits.", features: [
+      f("fuel", "Fuel", 4, true), f("servicing", "Servicing", 4, true), f("inspection", "Inspection & licensing", 4, true)] },
   ]},
 
   { id: "hr_payroll", slug: "hr-payroll", label: "HR & Payroll", icon: "Users", permPrefix: "hr_payroll", subs: [

@@ -22,10 +22,10 @@ Blueprint v0.1* (4 Dec 2026).
 | Append-only, hash-chained audit trail with verification | Built |
 | **Settings module, end to end** (below) | Built |
 | **Assets: properties, schools, health facilities, other institutions, end to end** (below) | Built |
-| **Fleet: Vehicles and Insurance, end to end** (below) | Built |
+| **Fleet: Vehicles, Insurance, Trips & logistics, Fuel & servicing, end to end** (below) | Built |
 | **Accounting core: chart of accounts, QuickBooks import, journals, ledger, trial balance, periods** (below) | Built |
 | **Collections: outstation capture (works offline), parish verification, posting to the parish books** (below) | Built |
-| Cross-tenant isolation, authorisation, settings, assets, fleet, accounting and collections tests | Written |
+| Cross-tenant isolation, authorisation, settings, assets, fleet (with trips and upkeep), accounting and collections tests | Written |
 | Phase 2 next: allocation and remittance, budgets, cash and bank, first reports | Next |
 
 ### Accounting (Phase 2 core)
@@ -106,7 +106,8 @@ npm run db:seed:assets
 |---|---|---|
 | Vehicles | Live map of Kenya, vehicle register and details, valuations, custody, tracking devices | Diocese controls the register, custody and insurance; parishes see only vehicles in their custody. Legal owner, books and custodian are separate fields. Custody, valuations and GPS positions are never rewritten. Live location is sensitive: only fleet roles see it (with MFA), and viewing it is audited |
 | Insurance | Overview, policies, renewals & expected premiums, claims, premium rates | Expected premium = approved rate × latest valuation (minimum premium applies) + extensions + training levy + PCF levy + stamp duty, every line shown. Rates are versioned, cite their source and need a second approver. Policies are cancelled, never edited, and cannot overlap. Whoever reports a claim cannot accept its settlement (enforced in the database) |
-| Trips & logistics, Fuel & servicing | Planned (Phase 4) | |
+| Trips & logistics | Trip requests and approvals, trip log (start and finish with odometer readings), drivers and licences | The parish requests and logs; the parish priest (or vicar general for Curia vehicles) approves, and whoever requested a trip cannot approve it. Approval checks the driver's licence class, that insurance (and any required inspection) covers the whole trip, and that neither vehicle nor driver is already booked. Double booking and expired licences are refused by the database. A completed trip cannot change |
+| Fuel & servicing | Fuel log with km per litre and unusual fills flagged, servicing schedule and due list (by km or months, whichever comes first), inspection and documents (NTSA, speed governor, PSV, county permits) | Odometer readings across trips, fuel and services must agree in time order. Fuel, service and document records are never edited or deleted: a wrong entry is voided with a reason, once. A price per litre outside KES 50 to 500 is refused as a likely misplaced decimal point |
 
 **Tracking API.** The provider pushes positions to `POST /api/fleet/positions` with the diocese id in
 `X-ChurchOS-Tenant` and `Authorization: Bearer <key>`; body `{ "positions": [{ "device_id", "recorded_at", "lat", "lng",
@@ -118,10 +119,19 @@ default to OpenStreetMap (with attribution); set `NEXT_PUBLIC_MAP_TILE_URL` for 
 (0.2%), PCF levy (0.25%) and stamp duty (KES 40) are placeholders. Replace them with the insurer's quotation and the current
 IRA notices before relying on expected premiums.
 
+**Demo values to verify (trips and upkeep).** Which licence classes may drive which vehicle (motorcycle A, car and pickup B,
+lorry C, minibus and bus D1/D2/D3 by seats) and which documents each use requires (commercial: NTSA inspection; PSV: inspection,
+speed governor and PSV licence) are assumptions to confirm against current NTSA rules and diocesan policy.
+
+**Live map in the demo.** Seeded positions are a fixed snapshot, so after a day vehicles show "No signal 24h+" and nothing
+moves until a tracking provider (or a test script) posts to the tracking API. The map needs `fleet.tracking.view` (fleet roles);
+the tenant administrator sees a notice instead.
+
 An existing demo database can get the fleet demo data without a reset:
 
 ```powershell
 npm run db:seed:fleet
+npm run db:seed:fleet-ops
 ```
 
 ## Stack
@@ -201,7 +211,7 @@ isolation. The demo password is set by `SEED_DEMO_PASSWORD` in `.env`, or the de
 | `finance.holyfamily@mwangaza.demo` | Parish Financial Administrator | Holy Family Parish | Yes |
 | `kambi@mwangaza.demo` | Outstation Collection Officer | Kambi Outstation only | No |
 | `fleet@mwangaza.demo` | Diocesan Fleet / Asset Officer | Whole diocese | Yes |
-| `fleet.stjoseph@mwangaza.demo` | Parish Fleet / Operations Officer | St. Joseph Parish (and its outstations) | Yes |
+| `fleet.stjoseph@mwangaza.demo` | Parish Fleet / Operations Officer (requests and logs trips, fuel and servicing; the parish priest approves trips) | St. Joseph Parish (and its outstations) | Yes |
 | `institutions.stjoseph@mwangaza.demo` | Institution Administrator (compliance and indicators) | Works reporting to St. Joseph Parish | No |
 | `accounts.stjoseph@mwangaza.demo` | Parish Accountant (prepares journals; the parish priest approves) | St. Joseph Parish books | Yes |
 | `collections.stjoseph@mwangaza.demo` | Outstation Collection Officer (parish Masses; the parish office verifies) | St. Joseph Parish and its outstations | No |

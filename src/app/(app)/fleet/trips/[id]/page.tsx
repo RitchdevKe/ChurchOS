@@ -1,0 +1,163 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { requireContext } from "@/lib/auth/session";
+import { withTenant } from "@/lib/db";
+import { can } from "@/lib/rbac/authz";
+import { listDrivers, listFuel, listTrips, odometers, tripEvents } from "@/lib/fleet/ops-queries";
+import { TRIP_STATUS, isoToLocal, licenceCovers, expiryState } from "@/lib/fleet/ops";
+import { kes } from "@/lib/fleet/catalog";
+import { ActionForm } from "@/components/ActionForm";
+import { Badge, Card, Field, NoAccess, Table, Td, btnDanger, btnMint, fmtDateTime, inputCls, labelCls } from "@/components/ui";
+import { approveTrip, cancelTrip, completeTrip, rejectTrip, startTrip } from "../../ops-actions";
+import { Select } from "../../_sections/fields";
+
+export const metadata = { title: "Trip · Fleet" };
+
+const STEP: Record<string, string> = {
+  requested: "Requested", approved: "Approved", rejected: "Rejected", in_progress: "Started", completed: "Completed", cancelled: "Cancelled",
+};
+
+export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  const ctx = await requireContext();
+  const p = ctx.principal;
+  const tz = ctx.tenant.timezone;
+  const data = await withTenant({ tenantId: ctx.tenant.id, userId: ctx.user.id }, async (tx) => {
+    const [exists] = await tx`SELECT 1 FROM trips WHERE id = ${id}`;
+    if (!exists) return null;
+    const [t] = await listTrips(tx, p, { id });
+    if (!t) return { t: null } as const;
+    const [events, drivers, odo, fuel] = await Promise.all([
+      tripEvents(tx, id),
+      t.status === "requested" && can(p, "fleet.trip.approve", { orgUnitId: t.org_unit_id }) ? listDrivers(tx, p, { permission: "fleet.trip.approve" }) : Promise.resolve([]),
+      odometers(tx, [t.vehicle_id]),
+      can(p, "fleet.upkeep.view") ? listFuel(tx, p, { vehicleIds: [t.vehicle_id] }) : Promise.resolve([]),
+    ]);
+    return { t, events, drivers, odo: odo.get(t.vehicle_id) ?? null, fuel: fuel.filter((f) => f.trip_id === id) } as const;
+  });
+  if (!data) notFound();
+  if (!data.t) return <NoAccess />;
+  const { t, events, drivers, odo, fuel } = data;
+  const at = { orgUnitId: t.org_unit_id };
+  const mine = t.requested_by === ctx.user.id;
+  const st = TRIP_STATUS[t.status];
+  const today = isoToLocal(new Date(), tz).slice(0, 10);
+  const eligible = drivers.filter((d) => d.status === "active" && d.classes && licenceCovers(d.classes, t.body_type, t.seats)
+    && expiryState(today, d.expires_on) !== "expired");
+  const nowLocal = isoToLocal(new Date(), tz);
+
+  return (
+    <>
+      <header className="mb-5 rounded-2xl border-2 border-ocean bg-gradient-to-br from-ocean-900 via-ocean to-ocean-700 px-6 py-5 text-white">
+        <nav aria-label="Breadcrumb" className="text-xs font-extrabold uppercase tracking-[0.18em] text-mint">
+          Fleet <span className="mx-1 text-ice/50">›</span> <Link href="/fleet/logistics" className="hover:underline">Trips &amp; logistics</Link>
+        </nav>
+        <div className="mt-1 flex flex-wrap items-center gap-3">
+          <h1 className="text-2xl font-black tracking-tight">{t.number}</h1>
+          <Badge tone={st.tone}>{st.label}</Badge>
+        </div>
+        <p className="mt-1 text-sm text-ice/85">{t.registration_no} · {t.make} {t.model} · {t.unit}</p>
+      </header>
+
+      <div className="grid gap-5 xl:grid-cols-[1fr_22rem]">
+        <div className="space-y-5">
+          <Card title="Trip">
+            <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+              <dt className="text-ink/60">Destination</dt><dd className="font-semibold">{t.destination}</dd>
+              <dt className="text-ink/60">Purpose</dt><dd>{t.purpose}</dd>
+              <dt className="text-ink/60">Booked out</dt><dd>{fmtDateTime(t.depart_at, tz)}</dd>
+              <dt className="text-ink/60">Booked back</dt><dd>{fmtDateTime(t.return_at, tz)}</dd>
+              <dt className="text-ink/60">Driver</dt><dd>{t.driver ?? "Not assigned yet"}</dd>
+              <dt className="text-ink/60">Passengers</dt><dd>{t.passengers}</dd>
+              {t.started_at && <><dt className="text-ink/60">Left</dt><dd>{fmtDateTime(t.started_at, tz)} · {t.start_odometer?.toLocaleString("en-KE")} km</dd></>}
+              {t.ended_at && <><dt className="text-ink/60">Returned</dt><dd>{fmtDateTime(t.ended_at, tz)} · {t.end_odometer?.toLocaleString("en-KE")} km</dd></>}
+              {t.distance_km != null && <><dt className="text-ink/60">Distance</dt><dd className="font-bold">{t.distance_km.toLocaleString("en-KE")} km</dd></>}
+              {t.decision_note && <><dt className="text-ink/60">Approver&apos;s note</dt><dd>{t.decision_note}</dd></>}
+              {t.completion_note && <><dt className="text-ink/60">Driver&apos;s note</dt><dd>{t.completion_note}</dd></>}
+            </dl>
+          </Card>
+          {fuel.length > 0 && (
+            <Card title="Fuel on this trip">
+              <Table head={["When", "Litres", "Amount", "Station"]}>
+                {fuel.map((f) => (
+                  <tr key={f.id} className={f.voided_at ? "text-ink/40 line-through" : ""}>
+                    <Td>{fmtDateTime(f.filled_at, tz)}</Td><Td className="tabular-nums">{Number(f.litres)}</Td><Td className="tabular-nums">{kes(f.amount_minor)}</Td><Td>{f.station}</Td>
+                  </tr>
+                ))}
+              </Table>
+            </Card>
+          )}
+          <Card title="History">
+            <ol className="space-y-2 text-sm">
+              {events.map((e, i) => (
+                <li key={i} className="flex flex-wrap gap-x-2">
+                  <span className="font-bold text-ocean">{STEP[e.to_status] ?? e.to_status}</span>
+                  <span>by {e.by ?? "system"}</span>
+                  <span className="text-xs text-ink/50">{fmtDateTime(e.at, tz)}</span>
+                  {e.note && <span className="w-full text-xs text-ink/70">{e.note}</span>}
+                </li>
+              ))}
+            </ol>
+          </Card>
+        </div>
+
+        <aside className="space-y-5">
+          {t.status === "requested" && can(p, "fleet.trip.approve", at) && (
+            mine ? <Card title="Approval"><p className="text-sm text-ink/70">You requested this trip, so another authorised person must approve it.</p></Card> : (
+              <Card title="Decide">
+                <p className="mb-3 text-sm text-ink/70">Approving checks the driver&apos;s licence, the insurance (and inspection where required) for the whole trip, and that the vehicle and driver are free.</p>
+                <ActionForm action={approveTrip.bind(null, id)} submitLabel="Approve trip" submitClassName={btnMint} className="space-y-3">
+                  <Select label="Driver" name="driverId" id="ap-driver" defaultValue={t.driver_id} placeholder={t.driver_id ? undefined : "Choose..."}
+                    required={!t.driver_id} hint={`Drivers licensed for ${t.registration_no}.`}
+                    options={eligible.map((d) => ({ value: d.id, label: `${d.name} (${(d.classes ?? []).join(", ")})` }))} />
+                  <Field label="Note (optional)" name="note" id="ap-note" maxLength={300} />
+                </ActionForm>
+                <ActionForm action={rejectTrip.bind(null, id)} submitLabel="Reject" submitClassName={btnDanger} className="mt-4 space-y-2">
+                  <label className={labelCls} htmlFor="rj-note">Why it is rejected</label>
+                  <textarea id="rj-note" name="note" required minLength={3} maxLength={300} rows={2} className={inputCls} />
+                </ActionForm>
+              </Card>
+            )
+          )}
+          {t.status === "approved" && can(p, "fleet.trip.post", at) && (
+            <Card title="Start the trip">
+              <ActionForm action={startTrip.bind(null, id)} submitLabel="Start trip" submitClassName={btnMint} className="space-y-3">
+                <Field label="Left at" name="startedAt" id="st-at" type="datetime-local" required defaultValue={nowLocal} max={nowLocal} />
+                <Field label="Odometer (km)" name="startOdometer" id="st-odo" required inputMode="numeric" defaultValue={odo?.reading ?? ""}
+                  hint={odo ? `Last reading ${odo.reading.toLocaleString("en-KE")} km, ${fmtDateTime(odo.at, tz)}` : "No earlier reading"} />
+              </ActionForm>
+            </Card>
+          )}
+          {t.status === "in_progress" && can(p, "fleet.trip.post", at) && (
+            <Card title="Complete the trip">
+              <ActionForm action={completeTrip.bind(null, id)} submitLabel="Complete trip" submitClassName={btnMint} className="space-y-3">
+                <Field label="Returned at" name="endedAt" id="ct-at" type="datetime-local" required defaultValue={nowLocal} max={nowLocal} />
+                <Field label="Odometer (km)" name="endOdometer" id="ct-odo" required inputMode="numeric"
+                  hint={`Left at ${t.start_odometer?.toLocaleString("en-KE")} km`} />
+                <Field label="Note (optional)" name="note" id="ct-note" maxLength={500} placeholder="e.g. Fuelled at Kenol; tyre pressure low" />
+              </ActionForm>
+            </Card>
+          )}
+          {["requested", "approved"].includes(t.status) && (mine || can(p, "fleet.trip.approve", at)) && can(p, "fleet.trip.create") && (
+            <Card title="Cancel">
+              <ActionForm action={cancelTrip.bind(null, id)} submitLabel="Cancel trip" submitClassName={btnDanger} className="space-y-2"
+                confirm="Cancel this trip? It stays on record as cancelled.">
+                <label className={labelCls} htmlFor="cn-note">Reason</label>
+                <input id="cn-note" name="note" required minLength={3} maxLength={300} className={inputCls} />
+              </ActionForm>
+            </Card>
+          )}
+          <Card title="Record">
+            <ul className="space-y-1 text-xs text-ink/70">
+              <li>Requested by {t.requested_by_name}, {fmtDateTime(t.requested_at, tz)}</li>
+              {t.decided_at && <li>{t.status === "rejected" ? "Rejected" : "Approved"} by {t.decided_by_name}, {fmtDateTime(t.decided_at, tz)}</li>}
+              {t.cancelled_at && <li>Cancelled {fmtDateTime(t.cancelled_at, tz)}</li>}
+            </ul>
+            <Link href={`/fleet/vehicles/${t.vehicle_id}`} className="mt-2 inline-block text-xs font-bold text-ocean underline">Open the vehicle</Link>
+          </Card>
+        </aside>
+      </div>
+    </>
+  );
+}

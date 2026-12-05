@@ -96,6 +96,16 @@ export const PERMISSIONS: PermDef[] = [
   p("fleet.insurance.approve", "Approve or reject premium rate versions (not your own)"),
   p("fleet.claim.create", "Report insurance claims and record their progress"),
   p("fleet.claim.approve", "Accept an insurer's settlement offer (not the reporter)"),
+  p("fleet.trip.view", "View trip requests and the trip log"),
+  p("fleet.trip.create", "Request trips for vehicles your unit holds"),
+  p("fleet.trip.approve", "Approve or reject trip requests (not your own)"),
+  p("fleet.trip.post", "Start and complete trips (odometer readings)"),
+  p("fleet.driver.view", "View drivers and their licences"),
+  p("fleet.driver.create", "Register drivers and record licences"),
+  p("fleet.upkeep.view", "View fuel, servicing and inspection records"),
+  p("fleet.fuel.create", "Record fuel"),
+  p("fleet.service.create", "Record servicing and repairs, and set service intervals"),
+  p("fleet.compliance.create", "Record inspections, speed governors and permits"),
   p("hr_payroll.personnel.view", "View HR & payroll", true),
   p("communications.message.view", "View communications"),
   p("reports.report.view", "Run reports within scope"),
@@ -137,7 +147,7 @@ export const ROLES: RoleDef[] = [
     code: "vicar_general", name: "Vicar General / delegated authority",
     description: "Delegated diocesan governance and approvals within documented authority.",
     requiresMfa: true,
-    permissions: [...ALL_VIEW, "expenditure.request.approve"],
+    permissions: [...ALL_VIEW, "expenditure.request.approve", "fleet.trip.approve"],
   },
   {
     code: "diocesan_financial_administrator", name: "Diocesan Financial Administrator",
@@ -175,7 +185,9 @@ export const ROLES: RoleDef[] = [
       "finance.remittance.view", "finance.remittance.approve", "finance.budget.view", "finance.budget.approve",
       "expenditure.request.view", "expenditure.request.approve", "accounting.journal.view", "accounting.journal.approve",
       "accounting.period.view", "reports.report.view",
-      "fleet.vehicle.view", "fleet.insurance.view", "fleet.claim.create", "assets.register.view"],
+      "fleet.vehicle.view", "fleet.insurance.view", "fleet.claim.create", "assets.register.view",
+      // Approves the parish's trip requests (maker-checker: not their own).
+      "fleet.trip.view", "fleet.trip.create", "fleet.trip.approve", "fleet.driver.view", "fleet.upkeep.view"],
   },
   {
     code: "parish_financial_administrator", name: "Parish Financial Administrator",
@@ -206,11 +218,12 @@ export const ROLES: RoleDef[] = [
   },
   {
     code: "parish_fleet_officer", name: "Parish Fleet / Operations Officer",
-    description: "Day-to-day use of the parish's vehicles: tracking, reporting incidents and claims. Fuel, trips and servicing follow in Phase 4.",
+    description: "Day-to-day use of the parish's vehicles: trips, drivers, fuel, servicing, inspections, tracking and claims.",
     // Live location of named people is sensitive personal data: MFA required.
     requiresMfa: true,
     permissions: ["dashboard.dashboard.view", "operations.asset.view", "fleet.vehicle.view", "fleet.tracking.view",
-      "fleet.insurance.view", "fleet.claim.create"],
+      "fleet.insurance.view", "fleet.claim.create", "fleet.trip.view", "fleet.trip.create", "fleet.trip.post", "fleet.driver.view",
+      "fleet.driver.create", "fleet.upkeep.view", "fleet.fuel.create", "fleet.service.create", "fleet.compliance.create"],
   },
   {
     code: "diocesan_fleet_officer", name: "Diocesan Fleet / Asset Officer",
@@ -222,7 +235,9 @@ export const ROLES: RoleDef[] = [
       "registration.org_unit.view", "assets.register.view", "assets.property.create", "assets.lease.create",
       "assets.institution.create", "assets.compliance.create", "assets.indicator.create", "fleet.vehicle.view", "fleet.vehicle.create", "fleet.custody.create",
       "fleet.valuation.create", "fleet.tracking.view", "fleet.tracking.configure", "fleet.insurance.view",
-      "fleet.insurance.create", "fleet.insurance.configure", "fleet.claim.create"],
+      "fleet.insurance.create", "fleet.insurance.configure", "fleet.claim.create", "fleet.trip.view", "fleet.trip.create",
+      "fleet.trip.approve", "fleet.trip.post", "fleet.driver.view", "fleet.driver.create", "fleet.upkeep.view", "fleet.fuel.create",
+      "fleet.service.create", "fleet.compliance.create"],
   },
   {
     code: "hr_payroll_officer", name: "HR / Payroll Officer",

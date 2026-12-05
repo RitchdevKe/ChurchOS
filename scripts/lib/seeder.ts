@@ -4,6 +4,7 @@ import { PERMISSIONS, ROLES } from "../../src/lib/rbac/catalogue";
 import { seedAssets } from "./seed-assets";
 import { seedAccounting } from "./seed-accounting";
 import { seedCollections } from "./seed-collections";
+import { seedFleetOps } from "./seed-fleet-ops";
 
 /**
  * Demo seed data. Everything here is FICTIONAL: the dioceses, parishes,
@@ -459,6 +460,7 @@ export async function seed(adminUrl: string, opts: { password?: string; admin?: 
       await seedAssets(t, { T1, u1, fes, trustees: trustees.id, smJuridic: smJuridic.id, r1, users1, user, person, assign });
       await seedAccounting(t, { T1, u1, fes, r1, users1, user, person, assign });
       await seedCollections(t, { T1, u1, fes, r1, users1, user, person, assign });
+      await seedFleetOps(t, { T1, u1, users1, person });
 
       result.tenants.mwangaza = { id: T1, units: u1, fes, users: users1 };
 
