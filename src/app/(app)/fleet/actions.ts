@@ -38,17 +38,55 @@ const Details = z.object({
 
 const PATHS = ["/fleet", "/fleet/insurance"];
 
+/** Who will hold the vehicle: a unit (and optionally a person), an institution, or nobody (unallocated, with a reason). */
+const Holder = z.object({
+  holderKind: z.enum(["unit", "institution", "unallocated"]).default("unit"),
+  orgUnitId: z.string().default(""),
+  institutionId: z.string().default(""),
+  personId: z.string().default(""),
+  unallocatedReason: z.string().default(""),
+});
+type HolderInput = z.infer<typeof Holder>;
+const UUID_RE = /^[0-9a-f-]{36}$/i;
+const REASONS = ["new_awaiting_allocation", "custodian_deceased", "custodian_transferred", "custodian_abroad", "returned_to_diocese", "other"];
+
+/** Resolve the holder to the unit that answers for the vehicle (an institution's reporting unit; the Diocese if unallocated). */
+async function resolveHolder(tx: Tx, h: HolderInput) {
+  const personId = UUID_RE.test(h.personId) ? h.personId : null;
+  if (h.holderKind === "unallocated") {
+    if (!REASONS.includes(h.unallocatedReason)) throw new UserError("Say why the vehicle is unallocated.");
+    if (personId) throw new UserError("An unallocated vehicle has no custodian person.");
+    const [root] = await tx<{ id: string }[]>`SELECT tenant_root_unit(app_tenant_id()) AS id`;
+    return { kind: "unallocated" as const, unitId: root.id, institutionId: null, personId: null, reason: h.unallocatedReason, label: "the diocesan pool (unallocated)" };
+  }
+  if (h.holderKind === "institution") {
+    if (!UUID_RE.test(h.institutionId)) throw new UserError("Choose the institution.");
+    const [i] = await tx<{ unit: string; name: string; status: string }[]>`SELECT reporting_org_unit_id AS unit, name, status FROM institutions WHERE id = ${h.institutionId}`;
+    if (!i) throw new UserError("That institution is not registered.");
+    if (i.status === "closed") throw new UserError(`${i.name} is closed.`);
+    return { kind: "institution" as const, unitId: i.unit, institutionId: h.institutionId, personId, reason: null, label: i.name };
+  }
+  if (!UUID_RE.test(h.orgUnitId)) throw new UserError("Choose the unit that will hold the vehicle.");
+  const [u] = await tx<{ name: string }[]>`SELECT name FROM org_units WHERE id = ${h.orgUnitId} AND status = 'active'`;
+  if (!u) throw new UserError("Choose an active unit.");
+  return { kind: "unit" as const, unitId: h.orgUnitId, institutionId: null, personId, reason: null, label: u.name };
+}
+
+async function openCustody(tx: Tx, vehicleId: string, h: Awaited<ReturnType<typeof resolveHolder>>, from: string, reason: string, by: string) {
+  await tx`INSERT INTO vehicle_custodians (tenant_id, vehicle_id, org_unit_id, person_id, holder_kind, institution_id, unallocated_reason, valid_from, reason, created_by)
+           VALUES (app_tenant_id(), ${vehicleId}, ${h.unitId}, ${h.personId}, ${h.kind}, ${h.institutionId}, ${h.reason}, ${from}, ${reason}, ${by})`;
+}
+
 export async function registerVehicle(_: ActionResult, form: FormData): Promise<ActionResult> {
-  const parsed = Details.extend({
+  const parsed = Details.merge(Holder).extend({
     registrationNo: z.string().transform(normalisePlate).refine((s) => /^[A-Z0-9][A-Z0-9 ]{1,11}[A-Z0-9]$/.test(s), "A registration number such as KDA 123A is required."),
-    custodianUnitId: z.string().uuid("A custodian unit is required."),
-    custodianPersonId: z.string().uuid().optional().or(z.literal("").transform(() => undefined)),
     custodySince: date,
   }).safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check the form." };
   const v = parsed.data;
   return fleetAction("fleet.vehicle.create", PATHS, async (ctx, tx) => {
-    assertCan(ctx.principal, "fleet.vehicle.create", { orgUnitId: v.custodianUnitId });
+    const h = await resolveHolder(tx, v);
+    assertCan(ctx.principal, "fleet.vehicle.create", { orgUnitId: h.unitId });
     const value = money("Purchase value")(v.purchaseValue);
     if (v.purchaseDate && v.custodySince < v.purchaseDate) throw new UserError("Custody cannot start before the purchase date.");
     const [dup] = await tx`SELECT 1 FROM vehicles WHERE registration_no = ${v.registrationNo} OR (${v.chassisNo}::text IS NOT NULL AND chassis_no = ${v.chassisNo})`;
@@ -61,14 +99,13 @@ export async function registerVehicle(_: ActionResult, form: FormData): Promise<
               ${v.engineCc}, ${v.fuelType ?? null}, ${v.seats}, ${v.usageClass}, ${v.year}, ${v.purchaseDate}, ${value?.toString() ?? null},
               ${v.supplier}, ${v.legalOwnerId ?? null}, ${v.financialEntityId ?? null}, ${v.notes}, ${ctx.user.id}, ${ctx.user.id})
       RETURNING id`;
-    await tx`INSERT INTO vehicle_custodians (tenant_id, vehicle_id, org_unit_id, person_id, valid_from, reason, created_by)
-             VALUES (app_tenant_id(), ${row.id}, ${v.custodianUnitId}, ${v.custodianPersonId ?? null}, ${v.custodySince}, 'Initial registration', ${ctx.user.id})`;
+    await openCustody(tx, row.id, h, v.custodySince, h.kind === "unallocated" ? "Registered unallocated" : "Initial registration", ctx.user.id);
     if (value !== null && v.purchaseDate) {
       await tx`INSERT INTO vehicle_valuations (tenant_id, vehicle_id, valuation_date, value_minor, method, reference, created_by)
                VALUES (app_tenant_id(), ${row.id}, ${v.purchaseDate}, ${value.toString()}, 'purchase_price', 'Purchase price at registration', ${ctx.user.id})`;
     }
     await audit(tx, { action: "fleet.vehicle.register", entityType: "vehicles", entityId: row.id, actorUserId: ctx.user.id,
-      details: { registration_no: v.registrationNo, custodian_unit: v.custodianUnitId } });
+      details: { registration_no: v.registrationNo, holder: h.kind, custodian_unit: h.unitId, institution: h.institutionId, unallocated_reason: h.reason } });
     return `${v.registrationNo} registered.`;
   });
 }
@@ -98,30 +135,45 @@ export async function updateVehicle(vehicleId: string, _: ActionResult, form: Fo
   });
 }
 
-/** Close the open custody row and open a new one. History is never rewritten. */
+/**
+ * Close the open custody row and open a new one: to a unit, an institution, or unallocated
+ * (back to the diocesan pool, with the reason). History is never rewritten.
+ */
 export async function transferCustody(vehicleId: string, _: ActionResult, form: FormData): Promise<ActionResult> {
-  const parsed = z.object({
-    orgUnitId: z.string().uuid("A unit is required."),
-    personId: z.string().uuid().optional().or(z.literal("").transform(() => undefined)),
+  const parsed = Holder.extend({
     validFrom: date,
     reason: z.string().trim().min(3, "A reason is required.").max(300),
   }).safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check the form." };
   const v = parsed.data;
   return fleetAction("fleet.custody.create", [...PATHS, `/fleet/vehicles/${vehicleId}`], async (ctx, tx) => {
-    assertCan(ctx.principal, "fleet.custody.create", { orgUnitId: v.orgUnitId });
-    const [open] = await tx<{ id: string; valid_from: string; org_unit_id: string; person_id: string | null }[]>`
-      SELECT id, valid_from::text, org_unit_id, person_id FROM vehicle_custodians WHERE vehicle_id = ${vehicleId} AND valid_to IS NULL FOR UPDATE`;
+    const h = await resolveHolder(tx, v);
+    assertCan(ctx.principal, "fleet.custody.create", { orgUnitId: h.unitId });
+    const [open] = await tx<{ id: string; valid_from: string; org_unit_id: string; person_id: string | null; holder_kind: string;
+      institution_id: string | null; unallocated_reason: string | null }[]>`
+      SELECT id, valid_from::text, org_unit_id, person_id, holder_kind, institution_id, unallocated_reason
+        FROM vehicle_custodians WHERE vehicle_id = ${vehicleId} AND valid_to IS NULL FOR UPDATE`;
     if (open) {
       if (v.validFrom <= open.valid_from) throw new UserError(`A transfer must take effect after ${open.valid_from}, when the current custody started.`);
-      if (open.org_unit_id === v.orgUnitId && (open.person_id ?? undefined) === v.personId) throw new UserError("The vehicle is already with that unit and person.");
+      if (open.holder_kind === h.kind && open.org_unit_id === h.unitId && open.person_id === h.personId
+          && open.institution_id === h.institutionId && open.unallocated_reason === h.reason) {
+        throw new UserError("The vehicle is already held that way.");
+      }
       await tx`UPDATE vehicle_custodians SET valid_to = ${v.validFrom} WHERE id = ${open.id}`;
     }
-    await tx`INSERT INTO vehicle_custodians (tenant_id, vehicle_id, org_unit_id, person_id, valid_from, reason, created_by)
-             VALUES (app_tenant_id(), ${vehicleId}, ${v.orgUnitId}, ${v.personId ?? null}, ${v.validFrom}, ${v.reason}, ${ctx.user.id})`;
-    await audit(tx, { action: "fleet.custody.transfer", entityType: "vehicles", entityId: vehicleId, actorUserId: ctx.user.id,
-      details: { from_unit: open?.org_unit_id ?? null, to_unit: v.orgUnitId, to_person: v.personId ?? null, valid_from: v.validFrom, reason: v.reason } });
-    return `Custody transferred from ${v.validFrom}.`;
+    if (h.kind === "unallocated") {
+      // Trips already booked after the vehicle leaves its holder cannot go ahead.
+      const [booked] = await tx<{ number: string }[]>`SELECT number FROM trips WHERE vehicle_id = ${vehicleId}
+        AND status IN ('requested','approved','in_progress') AND depart_at >= ${v.validFrom}::date ORDER BY depart_at LIMIT 1`;
+      if (booked) throw new UserError(`Trip ${booked.number} is still booked after that date. Cancel or complete it first.`);
+    }
+    await openCustody(tx, vehicleId, h, v.validFrom, v.reason, ctx.user.id);
+    await audit(tx, { action: h.kind === "unallocated" ? "fleet.custody.unallocate" : "fleet.custody.transfer", entityType: "vehicles",
+      entityId: vehicleId, actorUserId: ctx.user.id,
+      details: { from_holder: open?.holder_kind ?? null, from_unit: open?.org_unit_id ?? null, from_institution: open?.institution_id ?? null,
+        to_holder: h.kind, to_unit: h.unitId, to_institution: h.institutionId, to_person: h.personId, unallocated_reason: h.reason,
+        valid_from: v.validFrom, reason: v.reason } });
+    return h.kind === "unallocated" ? `Vehicle returned to the diocesan pool from ${v.validFrom}.` : `Custody moved to ${h.label} from ${v.validFrom}.`;
   });
 }
 

@@ -116,3 +116,25 @@ export const CLAIM_ACTION_LABEL: Record<string, string> = {
 export const KENYA_CENTER: [number, number] = [0.3, 37.9];
 /** A position older than this marks the tracker as offline. */
 export const OFFLINE_AFTER_HOURS = 24;
+
+// ---------------------------------------------------------------------------
+// Custody holders
+// ---------------------------------------------------------------------------
+export const HOLDER_KINDS: Record<string, string> = {
+  unit: "A unit (parish, outstation, office)", institution: "An institution (school, hospital...)", unallocated: "Unallocated (diocesan pool)",
+};
+export const UNALLOCATED_REASONS: Record<string, string> = {
+  new_awaiting_allocation: "New, awaiting allocation",
+  custodian_deceased: "Custodian died",
+  custodian_transferred: "Custodian transferred or relocated",
+  custodian_abroad: "Custodian left the country",
+  returned_to_diocese: "Returned to the Diocese",
+  other: "Other",
+};
+
+/** Who holds a vehicle, in words: "St. Joseph School (reports to St. Joseph Parish)", "Unallocated: Custodian died". */
+export function holderLabel(v: { holder_kind: string | null; custodian_unit: string | null; custodian_institution: string | null; unallocated_reason: string | null }) {
+  if (v.holder_kind === "unallocated") return `Unallocated: ${UNALLOCATED_REASONS[v.unallocated_reason ?? "other"]}`;
+  if (v.holder_kind === "institution") return v.custodian_institution ?? "Institution";
+  return v.custodian_unit ?? "-";
+}

@@ -71,6 +71,17 @@ export async function migrate(opts: { adminUrl: string; appPassword: string; res
       REVOKE INSERT, UPDATE ON permissions, tenants, schema_migrations FROM ${APP_ROLE};
       -- Append-only audit log.
       REVOKE UPDATE ON audit_events FROM ${APP_ROLE};
+      -- The change log is written only by the database (SECURITY DEFINER trigger); registration history is append-only.
+      DO $g$ BEGIN IF to_regclass('record_changes') IS NOT NULL THEN
+        REVOKE INSERT, UPDATE ON record_changes FROM ${APP_ROLE};
+        REVOKE UPDATE ON registration_events FROM ${APP_ROLE};
+        -- Tables added by later migrations get the change log automatically.
+        PERFORM attach_change_log();
+      END IF; END $g$;
+      -- The super administrator holds every permission, including ones added by later migrations.
+      INSERT INTO role_permissions (tenant_id, role_id, permission_code)
+      SELECT r.tenant_id, r.id, p.code FROM roles r CROSS JOIN permissions p
+       WHERE r.code = 'super_administrator' ON CONFLICT DO NOTHING;
       -- No hard deletes anywhere by default; specific tables get DELETE only when a migration grants it.
       REVOKE DELETE ON ALL TABLES IN SCHEMA public FROM ${APP_ROLE};
       GRANT DELETE ON role_permissions TO ${APP_ROLE};

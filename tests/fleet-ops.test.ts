@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { closeSql, withTenant, type Tx } from "@/lib/db";
 import { can, loadPrincipal } from "@/lib/rbac/authz";
 import { listDrivers, listTrips } from "@/lib/fleet/ops-queries";
+import { loadVehicles } from "@/lib/fleet/queries";
 import { classesFor, consumption, expiryState, licenceCovers, localToIso, serviceDue, addMonths } from "@/lib/fleet/ops";
 import type { SeedResult } from "../scripts/lib/seeder";
 import { freshDatabase } from "./fixtures";
@@ -151,5 +152,40 @@ describe("fuel, service and documents are never edited or deleted", () => {
   it("a price per litre outside KES 50 to 500 is refused (misplaced decimal point)", async () => {
     await expect(inT((tx) => tx`INSERT INTO fuel_entries (tenant_id, vehicle_id, org_unit_id, filled_at, litres, amount_minor, odometer, station, payment_method, created_by)
       VALUES (${T}, ${V["KCZ 115T"]}, ${units.stJoseph}, now(), 40, 67000, 999999, 'X', 'cash', ${U.fleetSJ})`)).rejects.toThrow(/check/i);
+  });
+});
+
+describe("custody: institutions and unallocated vehicles", () => {
+  const today = new Date().toISOString().slice(0, 10);
+  it("an institution's vehicle answers to the unit it reports to; the parish and the Financial Administrator see it", async () => {
+    const [c] = await inT((tx) => tx<{ org_unit_id: string; holder_kind: string }[]>`
+      SELECT org_unit_id, holder_kind FROM vehicle_custodians WHERE vehicle_id = ${V["KDC 410M"]} AND valid_to IS NULL`);
+    expect(c).toMatchObject({ holder_kind: "institution", org_unit_id: units.stJoseph });
+    const officer = await principal(U.fleetSJ), dfa = await principal(U.dfa);
+    const seen = await inT((tx) => loadVehicles(tx, officer, today));
+    expect(seen.find((v) => v.registration_no === "KDC 410M")?.custodian_institution).toBe("St. Joseph Comprehensive School");
+    const dfaSees = await inT((tx) => loadVehicles(tx, dfa, today));
+    expect(dfaSees.map((v) => v.registration_no)).toEqual(expect.arrayContaining(["KDC 410M", "KDK 118A", "KCX 207L"]));
+  });
+
+  it("an unallocated vehicle returns to the Diocese: parishes stop seeing it and it cannot be booked", async () => {
+    const officer = await principal(U.fleetSJ);
+    const seen = (await inT((tx) => loadVehicles(tx, officer, today))).map((v) => v.registration_no);
+    expect(seen).not.toContain("KCX 207L");
+    expect(seen).not.toContain("KDK 118A");
+    const [c] = await inT((tx) => tx<{ org_unit_id: string; unallocated_reason: string }[]>`
+      SELECT org_unit_id, unallocated_reason FROM vehicle_custodians WHERE vehicle_id = ${V["KCX 207L"]} AND valid_to IS NULL`);
+    expect(c).toMatchObject({ org_unit_id: units.dio, unallocated_reason: "custodian_deceased" });
+    await expect(inT((tx) => request(tx, { out: day(50), back: day(50, "12"), vehicle: V["KDK 118A"] }))).rejects.toThrow(/unallocated/);
+  });
+
+  it("holder rules are enforced by the database, and custody history cannot be rewritten", async () => {
+    await expect(inT((tx) => tx`INSERT INTO vehicle_custodians (tenant_id, vehicle_id, org_unit_id, person_id, holder_kind, unallocated_reason, valid_from, reason)
+      VALUES (${T}, ${V["KDK 118A"]}, ${units.dio}, (SELECT person_id FROM drivers WHERE id = ${D["Samuel Mwangi"]}),
+              'unallocated', 'other', '2099-01-01', 'Test')`)).rejects.toThrow(/unallocated_person|check/i);
+    await expect(inT((tx) => tx`INSERT INTO vehicle_custodians (tenant_id, vehicle_id, org_unit_id, holder_kind, valid_from, reason)
+      VALUES (${T}, ${V["KDK 118A"]}, ${units.dio}, 'institution', '2099-01-01', 'Test')`)).rejects.toThrow(/institution|check/i);
+    await expect(inT((tx) => tx`UPDATE vehicle_custodians SET unallocated_reason = 'other' WHERE vehicle_id = ${V["KCX 207L"]} AND valid_to IS NULL`))
+      .rejects.toThrow(/immutable/);
   });
 });

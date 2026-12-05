@@ -9,8 +9,8 @@ function scope(p: Principal, permission: string) {
 
 /** The unit holding a vehicle on a date (custody is effective-dated). */
 export async function custodianOn(tx: Tx, vehicleId: string, date: string) {
-  const [r] = await tx<{ org_unit_id: string; code: string; name: string }[]>`
-    SELECT c.org_unit_id, ou.code, ou.name FROM vehicle_custodians c JOIN org_units ou ON ou.id = c.org_unit_id
+  const [r] = await tx<{ org_unit_id: string; code: string; name: string; holder_kind: string; unallocated_reason: string | null }[]>`
+    SELECT c.org_unit_id, ou.code, ou.name, c.holder_kind, c.unallocated_reason FROM vehicle_custodians c JOIN org_units ou ON ou.id = c.org_unit_id
      WHERE c.vehicle_id = ${vehicleId} AND c.valid_from <= ${date}::date AND (c.valid_to IS NULL OR c.valid_to > ${date}::date)`;
   return r ?? null;
 }

@@ -137,7 +137,9 @@ describe("access administration guards", () => {
 
   it("seeded roles respect segregation of duties, and every privileged role requires MFA", () => {
     for (const r of ROLES) {
-      expect(sodProblem(r.permissions), r.code).toBeNull();
+      // The super administrator holds every permission at the owner's request. Record-level
+      // maker-checker (enforced by the database) still stops anyone approving their own records.
+      if (r.code !== "super_administrator") expect(sodProblem(r.permissions), r.code).toBeNull();
       if (needsMfa(r.permissions)) expect(r.requiresMfa, r.code).toBe(true);
     }
   });

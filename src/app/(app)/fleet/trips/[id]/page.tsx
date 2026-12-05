@@ -7,6 +7,7 @@ import { listDrivers, listFuel, listTrips, odometers, tripEvents } from "@/lib/f
 import { TRIP_STATUS, isoToLocal, licenceCovers, expiryState } from "@/lib/fleet/ops";
 import { kes } from "@/lib/fleet/catalog";
 import { ActionForm } from "@/components/ActionForm";
+import { RegistrationTag } from "@/components/RegistrationTag";
 import { Badge, Card, Field, NoAccess, Table, Td, btnDanger, btnMint, fmtDateTime, inputCls, labelCls } from "@/components/ui";
 import { approveTrip, cancelTrip, completeTrip, rejectTrip, startTrip } from "../../ops-actions";
 import { Select } from "../../_sections/fields";
@@ -59,6 +60,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         </div>
         <p className="mt-1 text-sm text-ice/85">{t.registration_no} · {t.make} {t.model} · {t.unit}</p>
       </header>
+      <RegistrationTag className="-mt-2 mb-5" refs={[{ kind: "vehicle", id: t.vehicle_id }, { kind: "driver", id: t.driver_id }, { kind: "org_unit", id: t.org_unit_id }]} />
 
       <div className="grid gap-5 xl:grid-cols-[1fr_22rem]">
         <div className="space-y-5">

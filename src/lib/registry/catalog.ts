@@ -1,0 +1,165 @@
+/**
+ * The registry: which records are registered in Registration (master records), what refers to
+ * them, and how every other table traces back to a registered record.
+ *
+ * TABLE_TRACE must name every tenant table. tests/registry.test.ts fails when a table is added
+ * without saying how its rows trace back to Registration, so traceability cannot quietly lapse.
+ */
+
+export type Kind =
+  | "org_unit" | "person" | "user" | "legal_entity" | "financial_entity"
+  | "fund" | "vehicle" | "property" | "institution" | "driver";
+
+export type KindDef = {
+  label: string;
+  table: string;
+  /** Permission that reveals the record's name and trail (people are sensitive). */
+  viewPermission: string;
+  /** SQL expression for the record's display name; `x` is the record row. */
+  nameSql: string;
+  href: (id: string) => string;
+};
+
+export const KINDS: Record<Kind, KindDef> = {
+  org_unit: { label: "Organisational unit", table: "org_units", viewPermission: "registration.org_unit.view",
+    nameSql: "x.name", href: () => "/registration/organisation" },
+  person: { label: "Person", table: "persons", viewPermission: "registration.person.view",
+    nameSql: "concat_ws(' ', x.title, x.full_name)", href: () => "/registration/people?tab=personnel" },
+  user: { label: "User account", table: "users", viewPermission: "registration.user.view",
+    nameSql: "x.display_name", href: () => "/registration/people?tab=users" },
+  legal_entity: { label: "Legal owner", table: "legal_entities", viewPermission: "registration.legal_entity.view",
+    nameSql: "x.name", href: () => "/registration/financial-structure?tab=legal-owners" },
+  financial_entity: { label: "Financial entity", table: "financial_entities", viewPermission: "registration.financial_entity.view",
+    nameSql: "x.name", href: () => "/registration/financial-structure?tab=entities" },
+  fund: { label: "Fund", table: "funds", viewPermission: "registration.fund.view",
+    nameSql: "x.name", href: () => "/registration/financial-structure?tab=funds" },
+  vehicle: { label: "Vehicle", table: "vehicles", viewPermission: "fleet.vehicle.view",
+    nameSql: "concat_ws(' ', x.registration_no, x.make, x.model)", href: (id) => `/fleet/vehicles/${id}` },
+  property: { label: "Property", table: "properties", viewPermission: "assets.register.view",
+    nameSql: "x.name", href: (id) => `/assets/properties/${id}` },
+  institution: { label: "Institution", table: "institutions", viewPermission: "assets.register.view",
+    nameSql: "x.name", href: (id) => `/assets/institutions/${id}` },
+  driver: { label: "Driver", table: "drivers", viewPermission: "fleet.driver.view",
+    nameSql: "(SELECT full_name FROM persons WHERE id = x.person_id)", href: () => "/fleet/logistics?tab=drivers" },
+};
+
+export const KIND_ORDER = Object.keys(KINDS) as Kind[];
+
+/** How a table's rows trace back to Registration. */
+export type Trace =
+  | { registered: Kind }                                  // a master record, registered itself
+  | { via: [column: string, target: Kind | string][] }    // the columns that tie it to registered records (or a parent table)
+  | { system: string };                                   // platform plumbing, not business data
+
+export const TABLE_TRACE: Record<string, Trace> = {
+  // Master records (Registration)
+  org_units: { registered: "org_unit" },
+  persons: { registered: "person" },
+  users: { registered: "user" },
+  legal_entities: { registered: "legal_entity" },
+  financial_entities: { registered: "financial_entity" },
+  funds: { registered: "fund" },
+  vehicles: { registered: "vehicle" },
+  properties: { registered: "property" },
+  institutions: { registered: "institution" },
+  drivers: { registered: "driver" },
+
+  // Organisation and governance
+  org_unit_relationships: { via: [["child_id", "org_unit"], ["parent_id", "org_unit"]] },
+  org_unit_status_history: { via: [["org_unit_id", "org_unit"]] },
+  org_unit_financial_entities: { via: [["org_unit_id", "org_unit"], ["financial_entity_id", "financial_entity"]] },
+  appointments: { via: [["person_id", "person"], ["org_unit_id", "org_unit"]] },
+  councils: { via: [["org_unit_id", "org_unit"]] },
+  council_members: { via: [["council_id", "councils"], ["person_id", "person"]] },
+
+  // Access
+  roles: { system: "Role catalogue for the diocese" },
+  role_permissions: { via: [["role_id", "roles"]] },
+  role_assignments: { via: [["user_id", "user"], ["scope_org_unit_id", "org_unit"], ["scope_financial_entity_id", "financial_entity"]] },
+  role_widgets: { via: [["role_id", "roles"]] },
+  delegations: { via: [["delegator_user_id", "user"], ["delegate_user_id", "user"]] },
+  user_permission_denials: { via: [["user_id", "user"]] },
+
+  // Settings
+  tenant_settings: { system: "Diocese-wide settings" },
+  tenant_profiles: { system: "Diocese profile" },
+  policy_rules: { system: "Versioned rules and rates (maker-checker)" },
+  integrations: { via: [["owner_user_id", "user"]] },
+
+  // Accounting
+  ledger_accounts: { via: [["financial_entity_id", "financial_entity"]] },
+  posting_mappings: { via: [["financial_entity_id", "financial_entity"], ["fund_id", "fund"]] },
+  accounting_periods: { via: [["financial_entity_id", "financial_entity"]] },
+  period_events: { via: [["period_id", "accounting_periods"]] },
+  journals: { via: [["financial_entity_id", "financial_entity"]] },
+  journal_lines: { via: [["journal_id", "journals"], ["financial_entity_id", "financial_entity"], ["org_unit_id", "org_unit"], ["fund_id", "fund"]] },
+  journal_sequences: { system: "Journal number counters" },
+  document_sequences: { system: "Document number counters" },
+
+  // Finance
+  collection_categories: { system: "Collection categories for the diocese" },
+  collection_batches: { via: [["org_unit_id", "org_unit"], ["financial_entity_id", "financial_entity"]] },
+  collection_lines: { via: [["batch_id", "collection_batches"]] },
+  collection_batch_events: { via: [["batch_id", "collection_batches"]] },
+
+  // Assets
+  property_leases: { via: [["property_id", "property"]] },
+  property_valuations: { via: [["property_id", "property"]] },
+  asset_documents: { via: [["property_id", "property"], ["institution_id", "institution"]] },
+  institution_indicators: { via: [["institution_id", "institution"]] },
+
+  // Fleet
+  vehicle_custodians: { via: [["vehicle_id", "vehicle"], ["org_unit_id", "org_unit"], ["person_id", "person"], ["institution_id", "institution"]] },
+  vehicle_valuations: { via: [["vehicle_id", "vehicle"]] },
+  vehicle_positions: { via: [["vehicle_id", "vehicle"]] },
+  insurance_policies: { via: [["vehicle_id", "vehicle"]] },
+  insurance_claims: { via: [["vehicle_id", "vehicle"], ["policy_id", "insurance_policies"]] },
+  claim_events: { via: [["claim_id", "insurance_claims"]] },
+  driver_licences: { via: [["driver_id", "driver"]] },
+  trips: { via: [["vehicle_id", "vehicle"], ["driver_id", "driver"], ["org_unit_id", "org_unit"], ["requested_by", "user"]] },
+  trip_events: { via: [["trip_id", "trips"]] },
+  fuel_entries: { via: [["vehicle_id", "vehicle"], ["org_unit_id", "org_unit"]] },
+  service_records: { via: [["vehicle_id", "vehicle"], ["org_unit_id", "org_unit"]] },
+  vehicle_compliance: { via: [["vehicle_id", "vehicle"]] },
+
+  // Registry and logs
+  registrations: { system: "The registry itself" },
+  registration_events: { via: [["registration_id", "registrations"]] },
+  registration_sequences: { system: "Registration number counters" },
+  record_changes: { system: "Change log written by the database" },
+  audit_events: { system: "Hash-chained audit trail" },
+  sessions: { via: [["user_id", "user"]] },
+};
+
+/** What refers to a registered record, for its trail page. Derived from TABLE_TRACE. */
+export function linksTo(kind: Kind): { table: string; column: string }[] {
+  const out: { table: string; column: string }[] = [];
+  for (const [table, t] of Object.entries(TABLE_TRACE)) {
+    if (!("via" in t) || ["sessions", "vehicle_positions", "role_assignments", "role_widgets"].includes(table)) continue;
+    for (const [column, target] of t.via) if (target === kind) out.push({ table, column });
+  }
+  return out;
+}
+
+/** Plain names for tables, used on trail pages and the change log. */
+export const TABLE_LABEL: Record<string, string> = {
+  org_units: "Organisational units", persons: "People", users: "User accounts", legal_entities: "Legal owners",
+  financial_entities: "Financial entities", funds: "Funds", vehicles: "Vehicles", properties: "Properties",
+  institutions: "Institutions", drivers: "Drivers", org_unit_relationships: "Unit relationships",
+  org_unit_status_history: "Unit status changes", org_unit_financial_entities: "Unit books", appointments: "Appointments",
+  councils: "Councils", council_members: "Council members", roles: "Roles", role_permissions: "Role permissions",
+  role_assignments: "Role assignments", role_widgets: "Dashboard widgets", delegations: "Delegations",
+  user_permission_denials: "Permission denials", tenant_settings: "Settings", tenant_profiles: "Diocese profile",
+  policy_rules: "Rules & rates", integrations: "Integrations", ledger_accounts: "Ledger accounts",
+  posting_mappings: "Posting mappings", accounting_periods: "Accounting periods", period_events: "Period events",
+  journals: "Journals", journal_lines: "Journal lines", collection_categories: "Collection categories",
+  collection_batches: "Collection batches", collection_lines: "Collection lines", collection_batch_events: "Collection batch events",
+  property_leases: "Leases", property_valuations: "Property valuations", asset_documents: "Asset documents",
+  institution_indicators: "Institution indicators", vehicle_custodians: "Custody", vehicle_valuations: "Vehicle valuations",
+  insurance_policies: "Insurance policies", insurance_claims: "Insurance claims", claim_events: "Claim events",
+  driver_licences: "Driving licences", trips: "Trips", trip_events: "Trip events", fuel_entries: "Fuel",
+  service_records: "Servicing", vehicle_compliance: "Inspections & documents", registrations: "Registrations",
+  registration_events: "Registration events", sessions: "Sessions", vehicle_positions: "GPS positions",
+};
+
+export const tableLabel = (t: string) => TABLE_LABEL[t] ?? t.replace(/_/g, " ");

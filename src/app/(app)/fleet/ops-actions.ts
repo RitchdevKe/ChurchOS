@@ -13,6 +13,7 @@ import {
   COMPLIANCE_KINDS, LICENCE_CLASSES, PAYMENT_METHODS, REQUIRED_COMPLIANCE, SERVICE_KINDS, addMonths, classesFor, dateIn,
   licenceCovers, localToIso,
 } from "@/lib/fleet/ops";
+import { UNALLOCATED_REASONS } from "@/lib/fleet/catalog";
 import type { AppContext } from "@/lib/auth/session";
 import type { ActionResult } from "@/components/ActionForm";
 import type { Tx } from "@/lib/db";
@@ -114,6 +115,9 @@ export async function requestTrip(_: ActionResult, form: FormData): Promise<Acti
     if (veh.status !== "active") throw new UserError(`${veh.registration_no} is not in use (${veh.status.replace("_", " ")}).`);
     if (veh.seats && v.passengers > veh.seats - 1) throw new UserError(`${veh.registration_no} seats ${veh.seats - 1} passengers besides the driver.`);
     const unit = await holder(tx, v.vehicleId, dateIn(depart, tz));
+    if (unit.holder_kind === "unallocated") {
+      throw new UserError(`${veh.registration_no} is unallocated then (${UNALLOCATED_REASONS[unit.unallocated_reason ?? "other"].toLowerCase()}). The Diocese must allocate it before trips can be booked.`);
+    }
     assertCan(ctx.principal, "fleet.trip.create", { orgUnitId: unit.org_unit_id });
     if (v.driverId) await checkDriver(tx, ctx, v.driverId, veh);
     const [clash] = await tx<{ number: string }[]>`SELECT number FROM trips WHERE vehicle_id = ${v.vehicleId} AND status IN ('approved','in_progress')

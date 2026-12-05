@@ -25,7 +25,8 @@ Blueprint v0.1* (4 Dec 2026).
 | **Fleet: Vehicles, Insurance, Trips & logistics, Fuel & servicing, end to end** (below) | Built |
 | **Accounting core: chart of accounts, QuickBooks import, journals, ledger, trial balance, periods** (below) | Built |
 | **Collections: outstation capture (works offline), parish verification, posting to the parish books** (below) | Built |
-| Cross-tenant isolation, authorisation, settings, assets, fleet (with trips and upkeep), accounting and collections tests | Written |
+| **Registry: every record registered once, with an owning unit and steward; database change log; traceability checks** (below) | Built |
+| Cross-tenant isolation, authorisation, settings, assets, fleet (with trips and upkeep), accounting, collections and registry tests | Written |
 | Phase 2 next: allocation and remittance, budgets, cash and bank, first reports | Next |
 
 ### Accounting (Phase 2 core)
@@ -68,6 +69,30 @@ An existing demo database can get the collections demo data without a reset:
 ```powershell
 npm run db:seed:collections
 ```
+
+### Registry (Registration)
+
+Every master record (unit, person, login, legal owner, financial entity, fund, vehicle, property, institution,
+driver) is registered once and gets a registration number (e.g. `REG-VEH-00002`), an **owning unit** that answers for
+keeping it right, and a named **steward**. The owning unit is not the legal or canonical owner, which stays a separate field.
+
+- **Registered automatically.** A deferred database trigger registers every new master record when it is saved, so none
+  can exist unregistered. The default owner is the record's home or custodian unit (the Diocese for vehicles, legal owners
+  and logins); the default steward is that unit's parish priest, or the system administrator for the Diocese.
+  ASSUMPTION: these defaults are for the Diocese to confirm. Either can be changed on the record, with a reason, and the
+  change is kept in the registration history.
+- **Traceable.** Registration > Registry lists every registered record. Each record's page shows everything that refers to it
+  (trips, fuel, journals, custody and so on), its change history and its audit trail. Vehicle, property, institution
+  and trip pages link back to their registrations. Every table declares how it traces back to Registration
+  (`src/lib/registry/catalog.ts`), and a test fails if a new table doesn't.
+- **Auditable.** The database writes a change log for every business table (insert, change and delete, with who made the
+  change). Passwords and secrets are never copied into it, and nobody can write to or edit it, the app included. The
+  migrator attaches the log to new tables automatically. **Traceability checks** confirms all of this stays true.
+- **People** are registered once in People & users > People and reused by every module. Only what operations need is kept.
+
+**Diocesan Super Administrator.** A role holding every permission, including live tracking and personal data. The account
+in `.env` (`ADMIN_EMAIL`) is given it at seeding, and the migrator grants it any permission added later. Maker-checker rules
+are enforced by the database and still apply: nobody approves their own records.
 
 ### Settings (role-based administration)
 
@@ -123,6 +148,12 @@ IRA notices before relying on expected premiums.
 lorry C, minibus and bus D1/D2/D3 by seats) and which documents each use requires (commercial: NTSA inspection; PSV: inspection,
 speed governor and PSV licence) are assumptions to confirm against current NTSA rules and diocesan policy.
 
+**Who holds a vehicle.** Custody is held by a unit (parish, outstation, office), by an **institution** (e.g. a school bus), or
+nobody: **unallocated** (a new vehicle awaiting allocation, or the custodian died, was transferred or left the country).
+An institution's vehicle answers to the unit the institution reports to, so that parish and the Diocesan Financial
+Administrator keep oversight. An unallocated vehicle returns to the Diocese and cannot be booked for trips (enforced by the
+database). Fleet > Vehicles > Custody shows both lists. Custody history is never rewritten.
+
 **Live map in the demo.** Seeded positions are a fixed snapshot, so after a day vehicles show "No signal 24h+" and nothing
 moves until a tracking provider (or a test script) posts to the tracking API. The map needs `fleet.tracking.view` (fleet roles);
 the tenant administrator sees a notice instead.
@@ -132,6 +163,7 @@ An existing demo database can get the fleet demo data without a reset:
 ```powershell
 npm run db:seed:fleet
 npm run db:seed:fleet-ops
+npm run db:seed:custody
 ```
 
 ## Stack

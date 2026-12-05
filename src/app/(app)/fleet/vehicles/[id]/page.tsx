@@ -3,14 +3,16 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { can } from "@/lib/rbac/authz";
 import { audit } from "@/lib/audit/log";
-import { loadVehicles, custodyUnits, personsList } from "@/lib/fleet/queries";
+import { loadVehicles, custodyUnits, custodyInstitutions, personsList } from "@/lib/fleet/queries";
+import { HolderFields } from "@/components/fleet/HolderFields";
 import { toMapVehicle } from "@/lib/fleet/map-data";
 import {
-  BODY_TYPES, CLAIM_STATUS, COVER_LABELS, COVER_STATE, FUEL_TYPES, INCIDENT_TYPES, USAGE_LABELS, VALUATION_METHODS, VEHICLE_STATUS, kes, daysBetween,
+  BODY_TYPES, CLAIM_STATUS, COVER_LABELS, COVER_STATE, FUEL_TYPES, INCIDENT_TYPES, USAGE_LABELS, VALUATION_METHODS, VEHICLE_STATUS, kes, daysBetween, holderLabel,
 } from "@/lib/fleet/catalog";
 import { insuranceAdequacy } from "@/lib/fleet/premium";
 import { FleetMap } from "@/components/fleet/FleetMap";
 import { ActionForm } from "@/components/ActionForm";
+import { RegistrationTag } from "@/components/RegistrationTag";
 import { Badge, Card, Field, NoAccess, Table, Td, fmtDate, fmtDateTime } from "@/components/ui";
 import { transferCustody, updateVehicle, recordValuation } from "../../actions";
 import { ctxTx } from "../../_sections/Fleet";
@@ -41,9 +43,12 @@ export default async function VehiclePage({ params }: { params: Promise<{ id: st
       tx<{ id: string; valuation_date: string; value_minor: string; method: string; valuer: string | null }[]>`
         SELECT id, valuation_date::text, value_minor::text, method, valuer FROM vehicle_valuations WHERE vehicle_id = ${id}
          ORDER BY valuation_date DESC, created_at DESC`,
-      tx<{ id: string; unit: string; person: string | null; valid_from: string; valid_to: string | null; reason: string }[]>`
-        SELECT c.id, ou.name AS unit, trim(coalesce(pe.title || ' ', '') || pe.full_name) AS person, c.valid_from::text, c.valid_to::text, c.reason
+      tx<{ id: string; unit: string; person: string | null; valid_from: string; valid_to: string | null; reason: string;
+        holder_kind: string; custodian_unit: string; custodian_institution: string | null; unallocated_reason: string | null }[]>`
+        SELECT c.id, ou.name AS unit, ou.name AS custodian_unit, trim(coalesce(pe.title || ' ', '') || pe.full_name) AS person, c.valid_from::text, c.valid_to::text, c.reason,
+               c.holder_kind, ins.name AS custodian_institution, c.unallocated_reason
           FROM vehicle_custodians c JOIN org_units ou ON ou.id = c.org_unit_id LEFT JOIN persons pe ON pe.id = c.person_id
+          LEFT JOIN institutions ins ON ins.id = c.institution_id
          WHERE c.vehicle_id = ${id} ORDER BY c.valid_from DESC`,
       v.lat != null
         ? tx<{ recorded_at: Date; lat: string; lng: string; speed_kph: string | null; ignition: boolean | null }[]>`
@@ -54,6 +59,7 @@ export default async function VehiclePage({ params }: { params: Promise<{ id: st
     const forms = {
       units: canMove ? await custodyUnits(tx) : [],
       persons: canMove ? await personsList(tx) : [],
+      institutions: canMove ? await custodyInstitutions(tx) : [],
       owners: canEdit ? await tx<{ id: string; name: string }[]>`SELECT id, name FROM legal_entities WHERE status = 'active' ORDER BY name` : [],
       entities: canEdit ? await tx<{ id: string; name: string }[]>`SELECT id, name FROM financial_entities WHERE status = 'active' ORDER BY name` : [],
     };
@@ -78,7 +84,7 @@ export default async function VehiclePage({ params }: { params: Promise<{ id: st
     ["Current valuation", v.valuation_minor ? <>{kes(v.valuation_minor)} <span className="text-xs text-ink/60">({fmtDate(v.valuation_date)}, {VALUATION_METHODS[v.valuation_method!]})</span></> : "No valuation"],
     ["Insurance", <span key="i" className="flex flex-wrap items-center gap-2"><Badge tone={COVER_STATE[v.cover].tone}>{COVER_STATE[v.cover].label}</Badge>
       {v.insurer && <span>{v.insurer} · {COVER_LABELS[v.cover_type!]} · to {fmtDate(v.policy_end)}{daysLeft != null && ` (${daysLeft} days)`}</span>}</span>],
-    ["Custodian", <>{v.custodian_unit ?? "Not assigned"}{v.custodian_person && ` · ${v.custodian_person}`}<span className="text-xs text-ink/60">{v.custody_since && ` since ${fmtDate(v.custody_since)}`}</span></>],
+    ["Held by", <>{holderLabel(v)}{v.holder_kind === "institution" && <span className="text-xs text-ink/60"> (reports to {v.custodian_unit})</span>}{v.custodian_person && ` · ${v.custodian_person}`}<span className="text-xs text-ink/60">{v.custody_since && ` since ${fmtDate(v.custody_since)}`}</span></>],
     ["Legal owner (logbook)", v.legal_owner ?? "Not recorded"],
     ["Books", v.financial_entity ?? "Not recorded"],
     ["Chassis / engine no.", `${v.chassis_no ?? "-"} / ${v.engine_no ?? "-"}`],
@@ -96,6 +102,7 @@ export default async function VehiclePage({ params }: { params: Promise<{ id: st
         </div>
         <p className="text-sm text-ice/85">{v.make} {v.model} · {v.year_of_manufacture}{v.colour && ` · ${v.colour}`}</p>
       </header>
+      <RegistrationTag refs={[{ kind: "vehicle", id: id }]} className="mt-3" />
 
       {adequacy.state === "under" && (
         <p role="alert" className="rounded-xl border-2 border-amber-300 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900">
@@ -168,19 +175,20 @@ export default async function VehiclePage({ params }: { params: Promise<{ id: st
           )}
         </Card>
         <Card title="Custody history">
-          <Table head={["Unit", "Person", "From", "To", "Reason"]} empty="No custody records.">
+          <Table head={["Held by", "Person", "From", "To", "Reason"]} empty="No custody records.">
             {custody.map((c) => (
-              <tr key={c.id}><Td>{c.unit}</Td><Td>{c.person ?? "-"}</Td><Td>{fmtDate(c.valid_from)}</Td>
+              <tr key={c.id}><Td>{holderLabel(c)}{c.holder_kind === "institution" && <div className="text-xs text-ink/60">reports to {c.unit}</div>}</Td><Td>{c.person ?? "-"}</Td><Td>{fmtDate(c.valid_from)}</Td>
                 <Td>{c.valid_to ? fmtDate(c.valid_to) : <Badge tone="mint">Current</Badge>}</Td><Td>{c.reason}</Td></tr>
             ))}
           </Table>
           {canMove && (
-            <ActionForm action={transferCustody.bind(null, v.id)} submitLabel="Transfer custody" className="mt-4 grid gap-3 sm:grid-cols-2"
+            <ActionForm action={transferCustody.bind(null, v.id)} submitLabel="Save custody change" className="mt-4 grid gap-3 sm:grid-cols-2"
               confirm="Transfer this vehicle? The current custody will be closed on the date you chose.">
-              <Select label="New unit" name="orgUnitId" id="tr-unit" required options={forms.units.map((u) => ({ value: u.id, label: u.name }))} placeholder="Choose..." />
-              <Select label="New person" name="personId" id="tr-person" options={forms.persons.map((x) => ({ value: x.id, label: x.name }))} placeholder="None (pool vehicle)" />
+              <HolderFields idPrefix="tr-" units={forms.units.map((u) => ({ value: u.id, label: u.name }))}
+                institutions={forms.institutions.map((i) => ({ value: i.id, label: `${i.name} (${i.unit})` }))}
+                persons={forms.persons.map((x) => ({ value: x.id, label: x.name }))} />
               <Field label="Effective from" name="validFrom" id="tr-from" type="date" required defaultValue={today} />
-              <Field label="Reason" name="reason" id="tr-reason" required placeholder="e.g. Reassigned after appointment" />
+              <Field label="Reason" name="reason" id="tr-reason" required placeholder="e.g. Fr. X transferred to Nairobi; new car awaiting allocation" />
             </ActionForm>
           )}
         </Card>

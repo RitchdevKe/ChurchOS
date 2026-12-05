@@ -10,6 +10,7 @@ import {
 import { kes } from "@/lib/fleet/catalog";
 import { AssetMap } from "@/components/assets/AssetMap";
 import { ActionForm } from "@/components/ActionForm";
+import { RegistrationTag } from "@/components/RegistrationTag";
 import { Badge, Card, Field, NoAccess, Table, Td, fmtDate } from "@/components/ui";
 import { recordDocument, recordPropertyValuation, updateProperty } from "../../actions";
 import { DocumentFields, InstLink, PropertyFields, Select, ctxTx, opts } from "../../_sections/fields";
@@ -70,6 +71,7 @@ export default async function PropertyPage({ params }: { params: Promise<{ id: s
         </div>
         <p className="text-sm text-ice/85">{PROPERTY_USES[pr.use_type]} · {pr.custodian} · {pr.county}</p>
       </header>
+      <RegistrationTag refs={[{ kind: "property", id: id }]} className="mt-3" />
 
       {TENURE_GAP.has(pr.title_status) && (
         <p role="alert" className="rounded-xl border-2 border-amber-300 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900">

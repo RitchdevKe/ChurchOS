@@ -9,6 +9,7 @@ import {
 } from "@/lib/assets/catalog";
 import { AssetMap } from "@/components/assets/AssetMap";
 import { ActionForm } from "@/components/ActionForm";
+import { RegistrationTag } from "@/components/RegistrationTag";
 import { Badge, Card, Field, NoAccess, Table, Td, fmtDate } from "@/components/ui";
 import { recordDocument, recordIndicator, updateInstitution } from "../actions";
 import { DocumentFields, InstitutionFields, PropLink, Select, ctxTx, opts } from "./fields";
@@ -76,6 +77,7 @@ export async function InstitutionDetail({ id, kind }: { id: string; kind: Instit
         </div>
         <p className="text-sm text-ice/85">{CATEGORIES[kind][i.category]} · {i.reporting_unit} · {i.county}</p>
       </header>
+      <RegistrationTag refs={[{ kind: "institution", id: id }]} className="mt-3" />
 
       {i.expired_docs > 0 && (
         <p role="alert" className="rounded-xl border-2 border-amber-300 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900">

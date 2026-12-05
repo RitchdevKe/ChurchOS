@@ -40,6 +40,8 @@ export const PERMISSIONS: PermDef[] = [
   p("registration.fund.create", "Register funds and their restrictions"),
   p("registration.user.view", "View user accounts"),
   p("registration.user.create", "Invite users"),
+  p("registration.registry.view", "View registered records, their owners and their change history"),
+  p("registration.registry.approve", "Change the owning unit or steward of a registered record (with a reason)"),
 
   p("finance.collection.view", "View collection batches"),
   p("finance.collection.create", "Create collection batches"),
@@ -187,7 +189,9 @@ export const ROLES: RoleDef[] = [
       "accounting.period.view", "reports.report.view",
       "fleet.vehicle.view", "fleet.insurance.view", "fleet.claim.create", "assets.register.view",
       // Approves the parish's trip requests (maker-checker: not their own).
-      "fleet.trip.view", "fleet.trip.create", "fleet.trip.approve", "fleet.driver.view", "fleet.upkeep.view"],
+      "fleet.trip.view", "fleet.trip.create", "fleet.trip.approve", "fleet.driver.view", "fleet.upkeep.view",
+      // Sees the parish's registered records and people (steward of most of them).
+      "registration.registry.view", "registration.person.view"],
   },
   {
     code: "parish_financial_administrator", name: "Parish Financial Administrator",
@@ -199,7 +203,8 @@ export const ROLES: RoleDef[] = [
       "finance.collection.reject", "finance.collection.post", "finance.collection.export",
       "finance.allocation_rule.view", "finance.remittance.view", "finance.remittance.create",
       "finance.remittance.pay", "finance.budget.view", "finance.budget.create",
-      "expenditure.request.view", "expenditure.request.create", "reports.report.view", "assets.register.view"],
+      "expenditure.request.view", "expenditure.request.create", "reports.report.view", "assets.register.view",
+      "registration.registry.view"],
   },
   {
     code: "parish_accountant", name: "Parish Accountant",
@@ -223,7 +228,9 @@ export const ROLES: RoleDef[] = [
     requiresMfa: true,
     permissions: ["dashboard.dashboard.view", "operations.asset.view", "fleet.vehicle.view", "fleet.tracking.view",
       "fleet.insurance.view", "fleet.claim.create", "fleet.trip.view", "fleet.trip.create", "fleet.trip.post", "fleet.driver.view",
-      "fleet.driver.create", "fleet.upkeep.view", "fleet.fuel.create", "fleet.service.create", "fleet.compliance.create"],
+      "fleet.driver.create", "fleet.upkeep.view", "fleet.fuel.create", "fleet.service.create", "fleet.compliance.create",
+      // Registers drivers and custodians as people first (register once).
+      "registration.registry.view", "registration.person.view", "registration.person.create"],
   },
   {
     code: "diocesan_fleet_officer", name: "Diocesan Fleet / Asset Officer",
@@ -237,14 +244,14 @@ export const ROLES: RoleDef[] = [
       "fleet.valuation.create", "fleet.tracking.view", "fleet.tracking.configure", "fleet.insurance.view",
       "fleet.insurance.create", "fleet.insurance.configure", "fleet.claim.create", "fleet.trip.view", "fleet.trip.create",
       "fleet.trip.approve", "fleet.trip.post", "fleet.driver.view", "fleet.driver.create", "fleet.upkeep.view", "fleet.fuel.create",
-      "fleet.service.create", "fleet.compliance.create"],
+      "fleet.service.create", "fleet.compliance.create", "registration.registry.view", "registration.person.view", "registration.person.create"],
   },
   {
     code: "hr_payroll_officer", name: "HR / Payroll Officer",
     description: "Personnel and payroll limited to assigned employer/entity.",
     requiresMfa: true,
     permissions: ["dashboard.dashboard.view", "hr_payroll.personnel.view", "registration.person.view",
-      "registration.person.create"],
+      "registration.person.create", "registration.registry.view"],
   },
   {
     code: "institution_administrator", name: "Institution Administrator",
@@ -259,6 +266,13 @@ export const ROLES: RoleDef[] = [
     description: "Time-bound read-only evidence review with full access logging.",
     requiresMfa: true,
     permissions: [...ALL_VIEW, "settings.audit.view", "settings.audit.export", "reports.report.export"],
+  },
+  {
+    code: "super_administrator", name: "Diocesan Super Administrator",
+    description: "Every permission in the diocese, including live tracking and personal data. Maker-checker rules still apply: nobody approves their own records.",
+    requiresMfa: true,
+    // Holds every permission; the migrator re-grants new permissions to this role on every run.
+    permissions: PERMISSIONS.map((x) => x.code),
   },
   {
     code: "tenant_administrator", name: "Diocesan System Administrator",

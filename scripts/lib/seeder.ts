@@ -5,6 +5,7 @@ import { seedAssets } from "./seed-assets";
 import { seedAccounting } from "./seed-accounting";
 import { seedCollections } from "./seed-collections";
 import { seedFleetOps } from "./seed-fleet-ops";
+import { seedCustodyHolders } from "./seed-custody";
 
 /**
  * Demo seed data. Everything here is FICTIONAL: the dioceses, parishes,
@@ -417,6 +418,8 @@ export async function seed(adminUrl: string, opts: { password?: string; admin?: 
       users1.kambi = await user(T1, "kambi@mwangaza.demo", "Mary Njeri", pKambi);
 
       await assign(T1, users1.admin, r1.tenant_administrator, { tenant: true });
+      // The account from .env (the diocese's own administrator) also holds every permission.
+      if (adminEmail) await assign(T1, users1.admin, r1.super_administrator, { tenant: true });
       await assign(T1, users1.bishop, r1.bishop, { tenant: true });
       await assign(T1, users1.dfa, r1.diocesan_financial_administrator, { tenant: true }, { limitKes: 500_000 });
       await assign(T1, users1.accountant, r1.diocesan_accountant, { fe: fes.curia });
@@ -461,6 +464,7 @@ export async function seed(adminUrl: string, opts: { password?: string; admin?: 
       await seedAccounting(t, { T1, u1, fes, r1, users1, user, person, assign });
       await seedCollections(t, { T1, u1, fes, r1, users1, user, person, assign });
       await seedFleetOps(t, { T1, u1, users1, person });
+      await seedCustodyHolders(t, { T1, u1, users1 });
 
       result.tenants.mwangaza = { id: T1, units: u1, fes, users: users1 };
 
@@ -484,6 +488,11 @@ export async function seed(adminUrl: string, opts: { password?: string; admin?: 
       await assign(T2, users2.admin, r2.tenant_administrator, { tenant: true });
       await assign(T2, users2.finSP, r2.parish_financial_administrator, { unit: u2.stPaul });
       result.tenants.tumaini = { id: T2, units: u2, fes: { stPaul: feT2.id }, users: users2 };
+
+      // Registry: register everything now (normally done at commit), then make each person's home unit explicit.
+      await t`SET CONSTRAINTS ALL IMMEDIATE`;
+      await t`UPDATE persons p SET home_org_unit_id = r.owner_org_unit_id
+                FROM registrations r WHERE r.kind = 'person' AND r.record_id = p.id AND p.home_org_unit_id IS NULL`;
     });
 
     log("Seeded demo dioceses: Murang'a and Tumaini (Demo).");

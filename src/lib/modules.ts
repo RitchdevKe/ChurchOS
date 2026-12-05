@@ -25,12 +25,15 @@ export const MODULES: ModuleDef[] = [
       f("tasks", "Assigned tasks", 2), f("pinned", "Pinned reports", 6), f("recent", "Recent records", 2)] },
   ]},
 
-  // Registration keeps six groups: it is the master registry for every other module.
+  // Registration is the master registry for every other module: each record is registered once, with an owner.
   { id: "registration", slug: "registration", label: "Registration", icon: "UserPlus", permPrefix: "registration", subs: [
+    { slug: "registry", label: "Registry", permission: "registration.registry.view",
+      blurb: "Every master record registered once, with a registration number, an owning unit and a named steward. Every trip, collection, journal and fuel entry traces back here, and the database logs every change.", features: [
+      f("records", "Registered records", 1, true), f("changes", "Change log", 1, true), f("health", "Traceability checks", 1, true)] },
     { slug: "organisation", label: "Organisation", permission: "registration.org_unit.view", features: [
       f("units", "Structure & transfers", 1, true), f("governance", "Governance", 1, true)] },
     { slug: "people", label: "People & users", features: [
-      f("users", "User accounts", 1, true), f("personnel", "Personnel", 1)] },
+      f("users", "User accounts", 1, true), f("personnel", "People", 1, true)] },
     { slug: "financial-structure", label: "Financial structure", features: [
       f("entities", "Financial entities", 1, true), f("legal-owners", "Legal owners", 1, true),
       f("funds", "Funds", 1, true), f("banks", "Bank accounts", 2)] },
