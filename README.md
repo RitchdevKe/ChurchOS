@@ -166,6 +166,32 @@ npm run db:seed:fleet-ops
 npm run db:seed:custody
 ```
 
+### Welfare
+
+The education and health of priests and seminarians, overseen by the Diocesan Financial Administrator.
+
+| Submodule | Features | Key rules |
+|---|---|---|
+| Education | Students (priests furthering their studies and seminarians in formation, in Kenya or abroad), fees & expenses, scholarships & reports | A study programme names the institution, country, level, field and who funds it (the Diocese, an external scholarship, or both); a scholarship must name its sponsor and what it covers. One open programme per person. Reports expected by sponsors, the Bishop or the institution have due dates; overdue ones are flagged, and a received report cannot change |
+| Health insurance | Cover register (every active priest and seminarian, gaps first), schemes, medical bills | Schemes are the public scheme, private insurers, a diocesan medical fund and overseas cover for students abroad, with the limits and premium in the Diocese's contract (no statutory rates assumed). Cover never overlaps per scheme and is ended, never rewritten. Only the bill, payee and amount are kept, never a diagnosis |
+
+**Welfare expenses** (school fees, upkeep, accommodation, travel, visas, medical bills) are numbered `WEL-…` and kept in the
+bill's own currency with the exchange rate used, so the KES amount is known. What the Diocese pays is requested by one person,
+approved by another within their approval limit (above the Financial Administrator's limit, the Bishop decides) and paid by a
+third, who records the reference; the database refuses the same person in two of those steps. Each expense carries the books
+that pay it. What a sponsor or a scheme pays directly is recorded for oversight without approval. Opening a student's file or an
+expense is audited (sensitive personal data). Payments are **not yet posted to the books** automatically.
+
+Roles: the **Clergy Welfare Officer** keeps the records and raises expenses; the **Diocesan Financial Administrator** and the
+**Bishop** approve; the **Diocesan Accountant** records payments; the Vicar General and auditors view. Parish roles see nothing here.
+
+**Demo values to verify.** Exchange rates, scheme limits and premiums, and the people, institutions and sponsors are fictional.
+An existing demo database can get the welfare demo data without a reset:
+
+```powershell
+npm run db:seed:welfare
+```
+
 ## Stack
 
 Next.js 15 (App Router, TypeScript) · Tailwind CSS 4 · PostgreSQL 17 (`postgres` driver, plain SQL
@@ -243,6 +269,7 @@ isolation. The demo password is set by `SEED_DEMO_PASSWORD` in `.env`, or the de
 | `finance.holyfamily@mwangaza.demo` | Parish Financial Administrator | Holy Family Parish | Yes |
 | `kambi@mwangaza.demo` | Outstation Collection Officer | Kambi Outstation only | No |
 | `fleet@mwangaza.demo` | Diocesan Fleet / Asset Officer | Whole diocese | Yes |
+| `welfare@mwangaza.demo` | Clergy Welfare Officer (studies, scholarships, medical cover; requests welfare expenses) | Whole diocese | Yes |
 | `fleet.stjoseph@mwangaza.demo` | Parish Fleet / Operations Officer (requests and logs trips, fuel and servicing; the parish priest approves trips) | St. Joseph Parish (and its outstations) | Yes |
 | `institutions.stjoseph@mwangaza.demo` | Institution Administrator (compliance and indicators) | Works reporting to St. Joseph Parish | No |
 | `accounts.stjoseph@mwangaza.demo` | Parish Accountant (prepares journals; the parish priest approves) | St. Joseph Parish books | Yes |

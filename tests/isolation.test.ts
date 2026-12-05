@@ -20,6 +20,7 @@ const TENANT_TABLES = [
   "collection_categories", "posting_mappings", "document_sequences", "collection_batches", "collection_lines", "collection_batch_events",
   "drivers", "driver_licences", "trips", "trip_events", "fuel_entries", "service_records", "vehicle_compliance",
   "registrations", "registration_events", "registration_sequences", "record_changes",
+  "study_programmes", "study_reports", "medical_schemes", "medical_cover", "welfare_expenses", "welfare_expense_events",
 ];
 
 let data: SeedResult;

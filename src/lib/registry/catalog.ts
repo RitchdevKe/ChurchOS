@@ -122,6 +122,14 @@ export const TABLE_TRACE: Record<string, Trace> = {
   service_records: { via: [["vehicle_id", "vehicle"], ["org_unit_id", "org_unit"]] },
   vehicle_compliance: { via: [["vehicle_id", "vehicle"]] },
 
+  // Welfare
+  study_programmes: { via: [["person_id", "person"], ["org_unit_id", "org_unit"]] },
+  study_reports: { via: [["programme_id", "study_programmes"]] },
+  medical_schemes: { system: "Medical schemes the diocese uses" },
+  medical_cover: { via: [["person_id", "person"], ["scheme_id", "medical_schemes"]] },
+  welfare_expenses: { via: [["person_id", "person"], ["org_unit_id", "org_unit"], ["financial_entity_id", "financial_entity"], ["programme_id", "study_programmes"], ["scheme_id", "medical_schemes"]] },
+  welfare_expense_events: { via: [["expense_id", "welfare_expenses"]] },
+
   // Registry and logs
   registrations: { system: "The registry itself" },
   registration_events: { via: [["registration_id", "registrations"]] },
@@ -160,6 +168,8 @@ export const TABLE_LABEL: Record<string, string> = {
   driver_licences: "Driving licences", trips: "Trips", trip_events: "Trip events", fuel_entries: "Fuel",
   service_records: "Servicing", vehicle_compliance: "Inspections & documents", registrations: "Registrations",
   registration_events: "Registration events", sessions: "Sessions", vehicle_positions: "GPS positions",
+  study_programmes: "Studies", study_reports: "Study reports", medical_schemes: "Medical schemes", medical_cover: "Medical cover",
+  welfare_expenses: "Welfare expenses", welfare_expense_events: "Welfare expense events",
 };
 
 export const tableLabel = (t: string) => TABLE_LABEL[t] ?? t.replace(/_/g, " ");

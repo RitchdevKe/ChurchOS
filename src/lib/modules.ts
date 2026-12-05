@@ -1,6 +1,7 @@
 /**
  * The Church OS modules in fixed order: the blueprint's ten (§4) plus
- * Assets and Fleet, added at the Diocese's request after Operations.
+ * Assets and Fleet, added at the Diocese's request after Operations, and Welfare
+ * (education and health of priests and seminarians) before HR & Payroll.
  *
  * Each module has about five submodules (sidebar entries). Each submodule
  * groups related features, shown as tabs on its page. Blueprint feature
@@ -133,6 +134,15 @@ export const MODULES: ModuleDef[] = [
     { slug: "upkeep", label: "Fuel & servicing", permission: "fleet.upkeep.view",
       blurb: "Fuel and consumption, servicing and repairs with what is due next, and inspections, speed governors and permits.", features: [
       f("fuel", "Fuel", 4, true), f("servicing", "Servicing", 4, true), f("inspection", "Inspection & licensing", 4, true)] },
+  ]},
+
+  { id: "welfare", slug: "welfare", label: "Welfare", icon: "HeartHandshake", permPrefix: "welfare", subs: [
+    { slug: "", label: "Education", permission: "welfare.study.view",
+      blurb: "Priests furthering their studies and seminarians in formation, in Kenya and abroad: fees, upkeep and travel, scholarships and the reports sponsors expect.", features: [
+      f("students", "Students", 4, true), f("expenses", "Fees & expenses", 4, true), f("scholarships", "Scholarships & reports", 4, true)] },
+    { slug: "health-insurance", label: "Health insurance", permission: "welfare.health.view",
+      blurb: "Medical schemes the Diocese uses, who is covered and who is not, and medical bills from request to payment.", features: [
+      f("cover", "Cover", 4, true), f("schemes", "Schemes", 4, true), f("bills", "Medical bills", 4, true)] },
   ]},
 
   { id: "hr_payroll", slug: "hr-payroll", label: "HR & Payroll", icon: "Users", permPrefix: "hr_payroll", subs: [

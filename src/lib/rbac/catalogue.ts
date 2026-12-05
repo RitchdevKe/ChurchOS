@@ -108,6 +108,13 @@ export const PERMISSIONS: PermDef[] = [
   p("fleet.fuel.create", "Record fuel"),
   p("fleet.service.create", "Record servicing and repairs, and set service intervals"),
   p("fleet.compliance.create", "Record inspections, speed governors and permits"),
+  p("welfare.study.view", "View priests and seminarians in studies, their sponsors and reports", true),
+  p("welfare.study.create", "Record study programmes, sponsors and reports", true),
+  p("welfare.expense.create", "Request welfare expenses (fees, upkeep, travel, medical bills)", true),
+  p("welfare.expense.approve", "Approve or reject welfare expenses within your approval limit (not your own)", true),
+  p("welfare.expense.pay", "Record payment of approved welfare expenses (not ones you requested or approved)", true),
+  p("welfare.health.view", "View medical schemes, cover and medical bills", true),
+  p("welfare.health.create", "Record medical schemes and cover", true),
   p("hr_payroll.personnel.view", "View HR & payroll", true),
   p("communications.message.view", "View communications"),
   p("reports.report.view", "Run reports within scope"),
@@ -143,13 +150,15 @@ export const ROLES: RoleDef[] = [
     description: "Diocesan oversight and reserved approvals as configured by applicable norms.",
     requiresMfa: true,
     permissions: [...ALL_VIEW, "finance.allocation_rule.approve", "finance.budget.approve",
-      "expenditure.request.approve", "registration.org_transfer.approve", "settings.policy.approve"],
+      "expenditure.request.approve", "registration.org_transfer.approve", "settings.policy.approve",
+      // Approves welfare expenses above the Financial Administrator's limit.
+      "welfare.study.view", "welfare.health.view", "welfare.expense.approve"],
   },
   {
     code: "vicar_general", name: "Vicar General / delegated authority",
     description: "Delegated diocesan governance and approvals within documented authority.",
     requiresMfa: true,
-    permissions: [...ALL_VIEW, "expenditure.request.approve", "fleet.trip.approve"],
+    permissions: [...ALL_VIEW, "expenditure.request.approve", "fleet.trip.approve", "welfare.study.view"],
   },
   {
     code: "diocesan_financial_administrator", name: "Diocesan Financial Administrator",
@@ -161,7 +170,9 @@ export const ROLES: RoleDef[] = [
       "expenditure.request.create", "settings.policy.approve",
       "fleet.insurance.approve", "fleet.claim.approve",
       // Checker for diocesan manual journals; reopening a closed period is elevated.
-      "accounting.journal.approve", "accounting.period.administer"],
+      "accounting.journal.approve", "accounting.period.administer",
+      // Oversees priests' and seminarians' studies, sponsors and health cover; approves welfare expenses within the limit.
+      "welfare.study.view", "welfare.health.view", "welfare.expense.create", "welfare.expense.approve"],
   },
   {
     code: "diocesan_accountant", name: "Diocesan Accountant",
@@ -169,7 +180,9 @@ export const ROLES: RoleDef[] = [
     requiresMfa: true,
     permissions: ["dashboard.dashboard.view", ...ALL("accounting.").filter((c) => c !== "accounting.period.administer"), "registration.financial_entity.view",
       "registration.fund.view", "finance.remittance.view", "finance.collection.view", "reports.report.view",
-      "reports.report.export"],
+      "reports.report.export",
+      // Records payment of approved welfare expenses (a third person after the requester and approver).
+      "welfare.study.view", "welfare.health.view", "welfare.expense.pay"],
   },
   {
     code: "finance_council_member", name: "Diocesan Finance Council member",
@@ -254,6 +267,13 @@ export const ROLES: RoleDef[] = [
       "registration.person.create", "registration.registry.view"],
   },
   {
+    code: "clergy_welfare_officer", name: "Clergy Welfare Officer",
+    description: "Keeps the education and health records of priests and seminarians and requests their welfare expenses. Does not approve or pay.",
+    requiresMfa: true,
+    permissions: ["dashboard.dashboard.view", "welfare.study.view", "welfare.study.create", "welfare.expense.create",
+      "welfare.health.view", "welfare.health.create", "registration.person.view", "registration.person.create", "registration.registry.view"],
+  },
+  {
     code: "institution_administrator", name: "Institution Administrator",
     description: "Operational data for the assigned institution.",
     requiresMfa: false,
@@ -265,7 +285,7 @@ export const ROLES: RoleDef[] = [
     code: "auditor", name: "Internal / External Auditor",
     description: "Time-bound read-only evidence review with full access logging.",
     requiresMfa: true,
-    permissions: [...ALL_VIEW, "settings.audit.view", "settings.audit.export", "reports.report.export"],
+    permissions: [...ALL_VIEW, "settings.audit.view", "settings.audit.export", "reports.report.export", "welfare.study.view", "welfare.health.view"],
   },
   {
     code: "super_administrator", name: "Diocesan Super Administrator",

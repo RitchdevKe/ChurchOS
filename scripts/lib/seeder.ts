@@ -6,6 +6,7 @@ import { seedAccounting } from "./seed-accounting";
 import { seedCollections } from "./seed-collections";
 import { seedFleetOps } from "./seed-fleet-ops";
 import { seedCustodyHolders } from "./seed-custody";
+import { seedWelfare } from "./seed-welfare";
 
 /**
  * Demo seed data. Everything here is FICTIONAL: the dioceses, parishes,
@@ -465,6 +466,7 @@ export async function seed(adminUrl: string, opts: { password?: string; admin?: 
       await seedCollections(t, { T1, u1, fes, r1, users1, user, person, assign });
       await seedFleetOps(t, { T1, u1, users1, person });
       await seedCustodyHolders(t, { T1, u1, users1 });
+      await seedWelfare(t, { T1, dio: u1.dio, users1, welfareRoleId: r1.clergy_welfare_officer, user });
 
       result.tenants.mwangaza = { id: T1, units: u1, fes, users: users1 };
 

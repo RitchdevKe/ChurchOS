@@ -20,7 +20,8 @@
     "db:seed:accounting": "tsx scripts/seed-accounting.ts",
     "db:seed:collections": "tsx scripts/seed-collections.ts",
     "db:seed:fleet-ops": "tsx scripts/seed-fleet-ops.ts",
-    "db:seed:custody": "tsx scripts/seed-custody.ts"
+    "db:seed:custody": "tsx scripts/seed-custody.ts",
+    "db:seed:welfare": "tsx scripts/seed-welfare.ts"
   },
   "engines": {
     "node": ">=20"

@@ -6,7 +6,7 @@ import { PERMISSIONS } from "@/lib/rbac/catalogue";
 
 const SENSITIVE = new Set(PERMISSIONS.filter((p) => p.sensitive).map((p) => p.code));
 const PRIVILEGED_ACTIONS = new Set(["approve", "post", "pay", "reverse", "verify", "configure", "administer"]);
-const MONEY_MODULES = new Set(["finance", "expenditure", "accounting", "hr_payroll"]);
+const MONEY_MODULES = new Set(["finance", "expenditure", "accounting", "hr_payroll", "welfare"]);
 const MONEY_ACTIONS = new Set(["approve", "post", "pay", "reverse"]);
 
 /** Holding this permission means the role must use MFA (blueprint §9). */
