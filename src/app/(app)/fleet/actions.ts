@@ -40,9 +40,10 @@ const PATHS = ["/fleet", "/fleet/insurance"];
 
 /** Who will hold the vehicle: a unit (and optionally a person), an institution, or nobody (unallocated, with a reason). */
 const Holder = z.object({
-  holderKind: z.enum(["unit", "institution", "unallocated"]).default("unit"),
+  holderKind: z.enum(["unit", "institution", "association", "unallocated"]).default("unit"),
   orgUnitId: z.string().default(""),
   institutionId: z.string().default(""),
+  associationId: z.string().default(""),
   personId: z.string().default(""),
   unallocatedReason: z.string().default(""),
 });
@@ -57,24 +58,31 @@ async function resolveHolder(tx: Tx, h: HolderInput) {
     if (!REASONS.includes(h.unallocatedReason)) throw new UserError("Say why the vehicle is unallocated.");
     if (personId) throw new UserError("An unallocated vehicle has no custodian person.");
     const [root] = await tx<{ id: string }[]>`SELECT tenant_root_unit(app_tenant_id()) AS id`;
-    return { kind: "unallocated" as const, unitId: root.id, institutionId: null, personId: null, reason: h.unallocatedReason, label: "the diocesan pool (unallocated)" };
+    return { kind: "unallocated" as const, unitId: root.id, institutionId: null, associationId: null, personId: null, reason: h.unallocatedReason, label: "the diocesan pool (unallocated)" };
   }
   if (h.holderKind === "institution") {
     if (!UUID_RE.test(h.institutionId)) throw new UserError("Choose the institution.");
     const [i] = await tx<{ unit: string; name: string; status: string }[]>`SELECT reporting_org_unit_id AS unit, name, status FROM institutions WHERE id = ${h.institutionId}`;
     if (!i) throw new UserError("That institution is not registered.");
     if (i.status === "closed") throw new UserError(`${i.name} is closed.`);
-    return { kind: "institution" as const, unitId: i.unit, institutionId: h.institutionId, personId, reason: null, label: i.name };
+    return { kind: "institution" as const, unitId: i.unit, institutionId: h.institutionId, associationId: null, personId, reason: null, label: i.name };
+  }
+  if (h.holderKind === "association") {
+    if (!UUID_RE.test(h.associationId)) throw new UserError("Choose the association.");
+    const [a] = await tx<{ unit: string; name: string; status: string }[]>`SELECT org_unit_id AS unit, name, status FROM associations WHERE id = ${h.associationId}`;
+    if (!a) throw new UserError("That association is not registered.");
+    if (a.status === "dissolved") throw new UserError(`${a.name} is dissolved.`);
+    return { kind: "association" as const, unitId: a.unit, institutionId: null, associationId: h.associationId, personId, reason: null, label: a.name };
   }
   if (!UUID_RE.test(h.orgUnitId)) throw new UserError("Choose the unit that will hold the vehicle.");
   const [u] = await tx<{ name: string }[]>`SELECT name FROM org_units WHERE id = ${h.orgUnitId} AND status = 'active'`;
   if (!u) throw new UserError("Choose an active unit.");
-  return { kind: "unit" as const, unitId: h.orgUnitId, institutionId: null, personId, reason: null, label: u.name };
+  return { kind: "unit" as const, unitId: h.orgUnitId, institutionId: null, associationId: null, personId, reason: null, label: u.name };
 }
 
 async function openCustody(tx: Tx, vehicleId: string, h: Awaited<ReturnType<typeof resolveHolder>>, from: string, reason: string, by: string) {
-  await tx`INSERT INTO vehicle_custodians (tenant_id, vehicle_id, org_unit_id, person_id, holder_kind, institution_id, unallocated_reason, valid_from, reason, created_by)
-           VALUES (app_tenant_id(), ${vehicleId}, ${h.unitId}, ${h.personId}, ${h.kind}, ${h.institutionId}, ${h.reason}, ${from}, ${reason}, ${by})`;
+  await tx`INSERT INTO vehicle_custodians (tenant_id, vehicle_id, org_unit_id, person_id, holder_kind, institution_id, association_id, unallocated_reason, valid_from, reason, created_by)
+           VALUES (app_tenant_id(), ${vehicleId}, ${h.unitId}, ${h.personId}, ${h.kind}, ${h.institutionId}, ${h.associationId}, ${h.reason}, ${from}, ${reason}, ${by})`;
 }
 
 export async function registerVehicle(_: ActionResult, form: FormData): Promise<ActionResult> {

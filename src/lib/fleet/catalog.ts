@@ -121,7 +121,8 @@ export const OFFLINE_AFTER_HOURS = 24;
 // Custody holders
 // ---------------------------------------------------------------------------
 export const HOLDER_KINDS: Record<string, string> = {
-  unit: "A unit (parish, outstation, office)", institution: "An institution (school, hospital...)", unallocated: "Unallocated (diocesan pool)",
+  unit: "A unit (parish, outstation, office)", institution: "An institution (school, hospital...)",
+  association: "An association (CMA, CWA, PMC, YASA, youth)", unallocated: "Unallocated (diocesan pool)",
 };
 export const UNALLOCATED_REASONS: Record<string, string> = {
   new_awaiting_allocation: "New, awaiting allocation",
@@ -133,8 +134,10 @@ export const UNALLOCATED_REASONS: Record<string, string> = {
 };
 
 /** Who holds a vehicle, in words: "St. Joseph School (reports to St. Joseph Parish)", "Unallocated: Custodian died". */
-export function holderLabel(v: { holder_kind: string | null; custodian_unit: string | null; custodian_institution: string | null; unallocated_reason: string | null }) {
+export function holderLabel(v: { holder_kind: string | null; custodian_unit: string | null; custodian_institution: string | null;
+  custodian_association?: string | null; unallocated_reason: string | null }) {
   if (v.holder_kind === "unallocated") return `Unallocated: ${UNALLOCATED_REASONS[v.unallocated_reason ?? "other"]}`;
   if (v.holder_kind === "institution") return v.custodian_institution ?? "Institution";
+  if (v.holder_kind === "association") return v.custodian_association ?? "Association";
   return v.custodian_unit ?? "-";
 }

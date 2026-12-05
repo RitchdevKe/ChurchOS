@@ -8,7 +8,7 @@
 
 export type Kind =
   | "org_unit" | "person" | "user" | "legal_entity" | "financial_entity"
-  | "fund" | "vehicle" | "property" | "institution" | "driver";
+  | "fund" | "vehicle" | "property" | "institution" | "driver" | "association";
 
 export type KindDef = {
   label: string;
@@ -41,6 +41,8 @@ export const KINDS: Record<Kind, KindDef> = {
     nameSql: "x.name", href: (id) => `/assets/institutions/${id}` },
   driver: { label: "Driver", table: "drivers", viewPermission: "fleet.driver.view",
     nameSql: "(SELECT full_name FROM persons WHERE id = x.person_id)", href: () => "/fleet/logistics?tab=drivers" },
+  association: { label: "Association", table: "associations", viewPermission: "registration.association.view",
+    nameSql: "x.name", href: () => "/fleet/leasing?tab=associations" },
 };
 
 export const KIND_ORDER = Object.keys(KINDS) as Kind[];
@@ -63,6 +65,7 @@ export const TABLE_TRACE: Record<string, Trace> = {
   properties: { registered: "property" },
   institutions: { registered: "institution" },
   drivers: { registered: "driver" },
+  associations: { registered: "association" },
 
   // Organisation and governance
   org_unit_relationships: { via: [["child_id", "org_unit"], ["parent_id", "org_unit"]] },
@@ -109,7 +112,10 @@ export const TABLE_TRACE: Record<string, Trace> = {
   institution_indicators: { via: [["institution_id", "institution"]] },
 
   // Fleet
-  vehicle_custodians: { via: [["vehicle_id", "vehicle"], ["org_unit_id", "org_unit"], ["person_id", "person"], ["institution_id", "institution"]] },
+  vehicle_custodians: { via: [["vehicle_id", "vehicle"], ["org_unit_id", "org_unit"], ["person_id", "person"], ["institution_id", "institution"], ["association_id", "association"]] },
+  vehicle_leases: { via: [["vehicle_id", "vehicle"], ["org_unit_id", "org_unit"], ["lessor_association_id", "association"], ["lessee_association_id", "association"], ["lessee_org_unit_id", "org_unit"], ["requested_by", "user"]] },
+  vehicle_lease_events: { via: [["lease_id", "vehicle_leases"]] },
+  vehicle_lease_receipts: { via: [["lease_id", "vehicle_leases"]] },
   vehicle_valuations: { via: [["vehicle_id", "vehicle"]] },
   vehicle_positions: { via: [["vehicle_id", "vehicle"]] },
   insurance_policies: { via: [["vehicle_id", "vehicle"]] },
@@ -170,6 +176,7 @@ export const TABLE_LABEL: Record<string, string> = {
   registration_events: "Registration events", sessions: "Sessions", vehicle_positions: "GPS positions",
   study_programmes: "Studies", study_reports: "Study reports", medical_schemes: "Medical schemes", medical_cover: "Medical cover",
   welfare_expenses: "Welfare expenses", welfare_expense_events: "Welfare expense events",
+  associations: "Associations", vehicle_leases: "Vehicle leases", vehicle_lease_events: "Lease events", vehicle_lease_receipts: "Lease receipts",
 };
 
 export const tableLabel = (t: string) => TABLE_LABEL[t] ?? t.replace(/_/g, " ");

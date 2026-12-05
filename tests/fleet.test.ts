@@ -95,7 +95,7 @@ describe("scope and privacy", () => {
   it("the diocesan fleet officer sees every vehicle; the parish officer only the parish's", async () => {
     const diocesan = await withTenant({ tenantId: T }, async (tx) => loadVehicles(tx, await loadPrincipal(tx, T, U.fleet), today));
     const parish = await withTenant({ tenantId: T }, async (tx) => loadVehicles(tx, await loadPrincipal(tx, T, U.fleetSJ), today));
-    expect(diocesan.length).toBe(9);
+    expect(diocesan.length).toBe(12); // 9 unit, institution and unallocated vehicles + 3 from associations and leasing
     // St. Joseph covers its outstations too (Kambi's motorcycle) and the bus its school holds.
     expect(parish.map((v) => v.registration_no).sort()).toEqual(["KCZ 115T", "KDC 410M", "KMFA 345C"]);
   });
@@ -111,7 +111,7 @@ describe("scope and privacy", () => {
 
   it("diocesan read roles see the register but not live locations", async () => {
     const rows = await withTenant({ tenantId: T }, async (tx) => loadVehicles(tx, await loadPrincipal(tx, T, U.bishop), today));
-    expect(rows.length).toBe(9);
+    expect(rows.length).toBe(12);
     expect(rows.every((r) => r.lat === null && r.position_at === null)).toBe(true);
     const p = await withTenant({ tenantId: T }, (tx) => loadPrincipal(tx, T, U.bishop));
     expect(can(p, "fleet.vehicle.create")).toBe(false);

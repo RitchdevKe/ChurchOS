@@ -4,7 +4,7 @@ import { requireContext } from "@/lib/auth/session";
 import { withTenant, type Tx } from "@/lib/db";
 import { can } from "@/lib/rbac/authz";
 import { audit } from "@/lib/audit/log";
-import { loadVehicles, todayIn, custodyUnits, custodyInstitutions, personsList, type VehicleRow } from "@/lib/fleet/queries";
+import { loadVehicles, todayIn, custodyUnits, custodyInstitutions, custodyAssociations, personsList, type VehicleRow } from "@/lib/fleet/queries";
 import { HolderFields } from "@/components/fleet/HolderFields";
 import { toMapVehicle } from "@/lib/fleet/map-data";
 import {
@@ -61,10 +61,11 @@ export async function VehiclesSection() {
   const { ctx, run, today } = await ctxTx();
   if (!can(ctx.principal, "fleet.vehicle.view")) return <NoAccess />;
   const canCreate = can(ctx.principal, "fleet.vehicle.create");
-  const { rows, units, institutions, persons, owners, entities } = await run(async (tx) => ({
+  const { rows, units, institutions, associations, persons, owners, entities } = await run(async (tx) => ({
     rows: await loadVehicles(tx, ctx.principal, today),
     units: canCreate ? await custodyUnits(tx) : [],
     institutions: canCreate ? await custodyInstitutions(tx) : [],
+    associations: canCreate ? await custodyAssociations(tx) : [],
     persons: canCreate ? await personsList(tx) : [],
     owners: canCreate ? await tx<{ id: string; name: string }[]>`SELECT id, name FROM legal_entities WHERE status = 'active' ORDER BY name` : [],
     entities: canCreate ? await tx<{ id: string; name: string }[]>`SELECT id, name FROM financial_entities WHERE status = 'active' ORDER BY name` : [],
@@ -106,6 +107,7 @@ export async function VehiclesSection() {
             <VehicleFields owners={owners} entities={entities} idPrefix="new-" />
             <HolderFields idPrefix="new-" units={units.map((u) => ({ value: u.id, label: u.name }))}
               institutions={institutions.map((i) => ({ value: i.id, label: `${i.name} (${i.unit})` }))}
+              associations={associations.map((a) => ({ value: a.id, label: `${a.name} (${a.unit})` }))}
               persons={persons.map((p) => ({ value: p.id, label: p.name }))} />
             <Field label="Custody from" name="custodySince" type="date" required defaultValue={today} />
           </ActionForm>

@@ -132,6 +132,7 @@ npm run db:seed:assets
 | Vehicles | Live map of Kenya, vehicle register and details, valuations, custody, tracking devices | Diocese controls the register, custody and insurance; parishes see only vehicles in their custody. Legal owner, books and custodian are separate fields. Custody, valuations and GPS positions are never rewritten. Live location is sensitive: only fleet roles see it (with MFA), and viewing it is audited |
 | Insurance | Overview, policies, renewals & expected premiums, claims, premium rates | Expected premium = approved rate × latest valuation (minimum premium applies) + extensions + training levy + PCF levy + stamp duty, every line shown. Rates are versioned, cite their source and need a second approver. Policies are cancelled, never edited, and cannot overlap. Whoever reports a claim cannot accept its settlement (enforced in the database) |
 | Trips & logistics | Trip requests and approvals, trip log (start and finish with odometer readings), drivers and licences | The parish requests and logs; the parish priest (or vicar general for Curia vehicles) approves, and whoever requested a trip cannot approve it. Approval checks the driver's licence class, that insurance (and any required inspection) covers the whole trip, and that neither vehicle nor driver is already booked. Double booking and expired licences are refused by the database. A completed trip cannot change |
+| Associations & leasing | Associations (CMA, CWA, PMC, YASA, Catholic Youth) and the vehicles they hold, leases and hire-outs, charges and receipts | See below |
 | Fuel & servicing | Fuel log with km per litre and unusual fills flagged, servicing schedule and due list (by km or months, whichever comes first), inspection and documents (NTSA, speed governor, PSV, county permits) | Odometer readings across trips, fuel and services must agree in time order. Fuel, service and document records are never edited or deleted: a wrong entry is voided with a reason, once. A price per litre outside KES 50 to 500 is refused as a likely misplaced decimal point |
 
 **Tracking API.** The provider pushes positions to `POST /api/fleet/positions` with the diocese id in
@@ -154,6 +155,19 @@ An institution's vehicle answers to the unit the institution reports to, so that
 Administrator keep oversight. An unallocated vehicle returns to the Diocese and cannot be booked for trips (enforced by the
 database). Fleet > Vehicles > Custody shows both lists. Custody history is never rewritten.
 
+**Associations and leasing.** Diocesan and parish associations are registered once (`ASSOC-…` in the registry) and can be
+recorded as a vehicle's custodian. The vehicle stays on the diocesan register, insured and inspected, and answers to the
+association's unit, so the Financial Administrator (or the parish) keeps oversight. Leasing goes **both ways**. This is an
+assumption, since the Diocese has not said which applies: the Diocese or a parish leases a vehicle *to* an association, and an
+association *hires out* a vehicle it holds to another association, a parish or an outside party. A lease is numbered `LSE-…`,
+requested by a fleet officer and approved by someone else (the Financial Administrator for diocesan vehicles, the parish priest
+for parish ones); approval needs insurance in force for the whole period. The database refuses a lease that overlaps another
+lease or an approved trip, and a trip while the vehicle is leased out. Handover and return record the odometer (checked against
+trips, fuel and services); the charge is computed per day, per km, per month, fixed or free, plus any extras with a reason.
+Deposits, payments and refunds carry an M-Pesa code or slip number and are voided rather than edited. A lease **closes only when
+the money received equals the amount due**. **Demo rules to confirm:** a part day counts as a day; a month is 30 days and a part
+month counts as a month. Lease income is **not yet posted to the books**.
+
 **Live map in the demo.** Seeded positions are a fixed snapshot, so after a day vehicles show "No signal 24h+" and nothing
 moves until a tracking provider (or a test script) posts to the tracking API. The map needs `fleet.tracking.view` (fleet roles);
 the tenant administrator sees a notice instead.
@@ -164,6 +178,7 @@ An existing demo database can get the fleet demo data without a reset:
 npm run db:seed:fleet
 npm run db:seed:fleet-ops
 npm run db:seed:custody
+npm run db:seed:associations
 ```
 
 ### Welfare

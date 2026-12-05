@@ -134,6 +134,9 @@ export const MODULES: ModuleDef[] = [
     { slug: "upkeep", label: "Fuel & servicing", permission: "fleet.upkeep.view",
       blurb: "Fuel and consumption, servicing and repairs with what is due next, and inspections, speed governors and permits.", features: [
       f("fuel", "Fuel", 4, true), f("servicing", "Servicing", 4, true), f("inspection", "Inspection & licensing", 4, true)] },
+    { slug: "leasing", label: "Associations & leasing", permission: "fleet.lease.view",
+      blurb: "Vehicles held by associations (CMA, CWA, PMC, YASA, youth), vehicles leased to them or hired out by them, and the money due and received.", features: [
+      f("associations", "Associations & vehicles", 4, true), f("leases", "Leases & hire-outs", 4, true), f("money", "Charges & receipts", 4, true)] },
   ]},
 
   { id: "welfare", slug: "welfare", label: "Welfare", icon: "HeartHandshake", permPrefix: "welfare", subs: [

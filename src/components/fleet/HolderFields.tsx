@@ -10,8 +10,8 @@ type Opt = { value: string; label: string };
  * Who will hold a vehicle: a unit (and optionally a person), an institution (it reports to a parish,
  * which keeps oversight with the Diocese), or nobody (unallocated, with the reason).
  */
-export function HolderFields({ units, institutions, persons, idPrefix, defaultKind = "unit" }: {
-  units: Opt[]; institutions: Opt[]; persons: Opt[]; idPrefix: string; defaultKind?: string;
+export function HolderFields({ units, institutions, associations = [], persons, idPrefix, defaultKind = "unit" }: {
+  units: Opt[]; institutions: Opt[]; associations?: Opt[]; persons: Opt[]; idPrefix: string; defaultKind?: string;
 }) {
   const [kind, setKind] = useState(defaultKind);
   const id = (s: string) => `${idPrefix}${s}`;
@@ -34,12 +34,16 @@ export function HolderFields({ units, institutions, persons, idPrefix, defaultKi
       </div>
       {kind === "unit" && select("orgUnitId", "Unit", units, "Choose...", true)}
       {kind === "institution" && select("institutionId", "Institution", institutions, "Choose...", true)}
-      {kind !== "unallocated" && select("personId", kind === "institution" ? "Person in charge (optional)" : "Custodian person (optional)", persons, "None (pool vehicle)")}
+      {kind === "association" && select("associationId", "Association", associations, "Choose...", true)}
+      {kind !== "unallocated" && select("personId", kind === "unit" ? "Custodian person (optional)" : "Person in charge (optional)", persons, "None (pool vehicle)")}
       {kind === "unallocated" && (
         <div>
           {select("unallocatedReason", "Why it is unallocated", Object.entries(UNALLOCATED_REASONS).map(([value, label]) => ({ value, label })), "Choose...", true)}
           <p className="mt-1 text-xs text-ink/60">The vehicle returns to the Diocese until it is allocated. It cannot be booked for trips meanwhile.</p>
         </div>
+      )}
+      {kind === "association" && (
+        <p className="text-xs text-ink/60 sm:col-span-2">The association holds and uses it, and may hire it out (Associations &amp; leasing); its parish or the Diocese and the Financial Administrator keep oversight.</p>
       )}
       {kind === "institution" && (
         <p className="text-xs text-ink/60 sm:col-span-2">The institution holds and uses it; the parish it reports to and the Diocesan Financial Administrator keep oversight.</p>

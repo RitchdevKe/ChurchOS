@@ -15,7 +15,8 @@ export type VehicleRow = {
   legal_owner_id: string | null; legal_owner: string | null; financial_entity_id: string | null; financial_entity: string | null;
   custodian_unit_id: string | null; custodian_unit: string | null; custodian_person_id: string | null; custodian_person: string | null;
   custody_since: string | null;
-  holder_kind: "unit" | "institution" | "unallocated" | null; custodian_institution_id: string | null; custodian_institution: string | null;
+  holder_kind: "unit" | "institution" | "association" | "unallocated" | null; custodian_institution_id: string | null; custodian_institution: string | null;
+  custodian_association_id: string | null; custodian_association: string | null;
   unallocated_reason: string | null;
   valuation_minor: string | null; valuation_date: string | null; valuation_method: string | null;
   policy_id: string | null; insurer: string | null; policy_number: string | null; cover_type: string | null;
@@ -43,6 +44,7 @@ export async function loadVehicles(tx: Tx, p: Principal, today: string, opts: { 
            c.org_unit_id AS custodian_unit_id, ou.name AS custodian_unit, c.person_id AS custodian_person_id,
            trim(coalesce(pe.title || ' ', '') || pe.full_name) AS custodian_person, c.valid_from::text AS custody_since,
            c.holder_kind, c.institution_id AS custodian_institution_id, ins.name AS custodian_institution, c.unallocated_reason,
+           c.association_id AS custodian_association_id, asc_.name AS custodian_association,
            val.value_minor::text AS valuation_minor, val.valuation_date::text AS valuation_date, val.method AS valuation_method,
            pol.id AS policy_id, pol.insurer, pol.policy_number, pol.cover_type, pol.start_date::text AS policy_start,
            pol.end_date::text AS policy_end, pol.sum_insured_minor::text, pol.total_premium_minor::text,
@@ -58,6 +60,7 @@ export async function loadVehicles(tx: Tx, p: Principal, today: string, opts: { 
       LEFT JOIN org_units ou ON ou.id = c.org_unit_id
       LEFT JOIN persons pe ON pe.id = c.person_id
       LEFT JOIN institutions ins ON ins.id = c.institution_id
+      LEFT JOIN associations asc_ ON asc_.id = c.association_id
       LEFT JOIN LATERAL (SELECT * FROM vehicle_valuations vv WHERE vv.vehicle_id = v.id AND vv.valuation_date <= ${today}::date
                            ORDER BY vv.valuation_date DESC, vv.created_at DESC LIMIT 1) val ON true
       LEFT JOIN LATERAL (SELECT * FROM insurance_policies ip WHERE ip.vehicle_id = v.id AND ip.status = 'in_force'
@@ -90,6 +93,13 @@ export async function custodyUnits(tx: Tx) {
 export async function personsList(tx: Tx) {
   return tx<{ id: string; name: string }[]>`
     SELECT id, trim(coalesce(title || ' ', '') || full_name) AS name FROM persons WHERE status = 'active' ORDER BY full_name`;
+}
+
+/** Associations a vehicle can be placed with, for forms. */
+export async function custodyAssociations(tx: Tx) {
+  return tx<{ id: string; name: string; unit: string }[]>`
+    SELECT a.id, a.name, o.name AS unit FROM associations a JOIN org_units o ON o.id = a.org_unit_id
+     WHERE a.status <> 'dissolved' ORDER BY a.name`;
 }
 
 /** Institutions a vehicle can be placed with, for forms. */

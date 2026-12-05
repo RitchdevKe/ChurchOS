@@ -35,6 +35,7 @@ function translate(e: unknown): unknown {
   if (/no valid licence/.test(msg)) return new UserError("The driver has no valid licence for the whole trip, or is not active.");
   if (/trips_vehicle_overlap/.test(msg)) return new UserError("The vehicle is already booked for part of that time.");
   if (/trips_driver_overlap/.test(msg)) return new UserError("The driver is already booked for part of that time.");
+  if (/leased out then/.test(msg)) return new UserError(`${msg}. Choose other dates or another vehicle.`);
   if (/trips_maker_checker/.test(msg)) return new UserError("You requested this trip, so another person must approve it.");
   return e;
 }

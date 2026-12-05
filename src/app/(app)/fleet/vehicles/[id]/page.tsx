@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { can } from "@/lib/rbac/authz";
 import { audit } from "@/lib/audit/log";
-import { loadVehicles, custodyUnits, custodyInstitutions, personsList } from "@/lib/fleet/queries";
+import { loadVehicles, custodyUnits, custodyInstitutions, custodyAssociations, personsList } from "@/lib/fleet/queries";
 import { HolderFields } from "@/components/fleet/HolderFields";
 import { toMapVehicle } from "@/lib/fleet/map-data";
 import {
@@ -60,6 +60,7 @@ export default async function VehiclePage({ params }: { params: Promise<{ id: st
       units: canMove ? await custodyUnits(tx) : [],
       persons: canMove ? await personsList(tx) : [],
       institutions: canMove ? await custodyInstitutions(tx) : [],
+      associations: canMove ? await custodyAssociations(tx) : [],
       owners: canEdit ? await tx<{ id: string; name: string }[]>`SELECT id, name FROM legal_entities WHERE status = 'active' ORDER BY name` : [],
       entities: canEdit ? await tx<{ id: string; name: string }[]>`SELECT id, name FROM financial_entities WHERE status = 'active' ORDER BY name` : [],
     };
@@ -186,6 +187,7 @@ export default async function VehiclePage({ params }: { params: Promise<{ id: st
               confirm="Transfer this vehicle? The current custody will be closed on the date you chose.">
               <HolderFields idPrefix="tr-" units={forms.units.map((u) => ({ value: u.id, label: u.name }))}
                 institutions={forms.institutions.map((i) => ({ value: i.id, label: `${i.name} (${i.unit})` }))}
+                associations={forms.associations.map((a) => ({ value: a.id, label: `${a.name} (${a.unit})` }))}
                 persons={forms.persons.map((x) => ({ value: x.id, label: x.name }))} />
               <Field label="Effective from" name="validFrom" id="tr-from" type="date" required defaultValue={today} />
               <Field label="Reason" name="reason" id="tr-reason" required placeholder="e.g. Fr. X transferred to Nairobi; new car awaiting allocation" />

@@ -41,6 +41,8 @@ export const PERMISSIONS: PermDef[] = [
   p("registration.user.view", "View user accounts"),
   p("registration.user.create", "Invite users"),
   p("registration.registry.view", "View registered records, their owners and their change history"),
+  p("registration.association.view", "View associations (CMA, CWA, PMC, YASA, youth...)"),
+  p("registration.association.create", "Register associations and update their details"),
   p("registration.registry.approve", "Change the owning unit or steward of a registered record (with a reason)"),
 
   p("finance.collection.view", "View collection batches"),
@@ -108,6 +110,11 @@ export const PERMISSIONS: PermDef[] = [
   p("fleet.fuel.create", "Record fuel"),
   p("fleet.service.create", "Record servicing and repairs, and set service intervals"),
   p("fleet.compliance.create", "Record inspections, speed governors and permits"),
+  p("fleet.lease.view", "View vehicle leases and hire-outs"),
+  p("fleet.lease.create", "Request vehicle leases to or by associations"),
+  p("fleet.lease.approve", "Approve or reject vehicle leases (not your own)"),
+  p("fleet.lease.post", "Hand over and take back leased vehicles (odometer, condition, charges)"),
+  p("fleet.lease_receipt.create", "Record money received or refunded for vehicle leases"),
   p("welfare.study.view", "View priests and seminarians in studies, their sponsors and reports", true),
   p("welfare.study.create", "Record study programmes, sponsors and reports", true),
   p("welfare.expense.create", "Request welfare expenses (fees, upkeep, travel, medical bills)", true),
@@ -169,6 +176,8 @@ export const ROLES: RoleDef[] = [
       "finance.budget.create", "finance.collection.export", "finance.collection.configure", "reports.report.export",
       "expenditure.request.create", "settings.policy.approve",
       "fleet.insurance.approve", "fleet.claim.approve",
+      // Oversees association vehicles; approves diocesan leases (not ones they requested).
+      "fleet.lease.approve",
       // Checker for diocesan manual journals; reopening a closed period is elevated.
       "accounting.journal.approve", "accounting.period.administer",
       // Oversees priests' and seminarians' studies, sponsors and health cover; approves welfare expenses within the limit.
@@ -204,7 +213,9 @@ export const ROLES: RoleDef[] = [
       // Approves the parish's trip requests (maker-checker: not their own).
       "fleet.trip.view", "fleet.trip.create", "fleet.trip.approve", "fleet.driver.view", "fleet.upkeep.view",
       // Sees the parish's registered records and people (steward of most of them).
-      "registration.registry.view", "registration.person.view"],
+      "registration.registry.view", "registration.person.view",
+      // Approves leases of parish vehicles and of the parish associations' vehicles.
+      "registration.association.view", "fleet.lease.view", "fleet.lease.approve"],
   },
   {
     code: "parish_financial_administrator", name: "Parish Financial Administrator",
@@ -217,7 +228,9 @@ export const ROLES: RoleDef[] = [
       "finance.allocation_rule.view", "finance.remittance.view", "finance.remittance.create",
       "finance.remittance.pay", "finance.budget.view", "finance.budget.create",
       "expenditure.request.view", "expenditure.request.create", "reports.report.view", "assets.register.view",
-      "registration.registry.view"],
+      "registration.registry.view",
+      // Oversight of association vehicles in the parish; records lease money received.
+      "registration.association.view", "fleet.lease.view", "fleet.lease_receipt.create"],
   },
   {
     code: "parish_accountant", name: "Parish Accountant",
@@ -243,7 +256,10 @@ export const ROLES: RoleDef[] = [
       "fleet.insurance.view", "fleet.claim.create", "fleet.trip.view", "fleet.trip.create", "fleet.trip.post", "fleet.driver.view",
       "fleet.driver.create", "fleet.upkeep.view", "fleet.fuel.create", "fleet.service.create", "fleet.compliance.create",
       // Registers drivers and custodians as people first (register once).
-      "registration.registry.view", "registration.person.view", "registration.person.create"],
+      "registration.registry.view", "registration.person.view", "registration.person.create",
+      // Parish associations, their vehicles and leases (approved by the parish priest).
+      "registration.association.view", "registration.association.create", "fleet.lease.view", "fleet.lease.create", "fleet.lease.post",
+      "fleet.lease_receipt.create"],
   },
   {
     code: "diocesan_fleet_officer", name: "Diocesan Fleet / Asset Officer",
@@ -257,7 +273,10 @@ export const ROLES: RoleDef[] = [
       "fleet.valuation.create", "fleet.tracking.view", "fleet.tracking.configure", "fleet.insurance.view",
       "fleet.insurance.create", "fleet.insurance.configure", "fleet.claim.create", "fleet.trip.view", "fleet.trip.create",
       "fleet.trip.approve", "fleet.trip.post", "fleet.driver.view", "fleet.driver.create", "fleet.upkeep.view", "fleet.fuel.create",
-      "fleet.service.create", "fleet.compliance.create", "registration.registry.view", "registration.person.view", "registration.person.create"],
+      "fleet.service.create", "fleet.compliance.create", "registration.registry.view", "registration.person.view", "registration.person.create",
+      // Diocesan associations, their vehicles and leases (approved by the Financial Administrator).
+      "registration.association.view", "registration.association.create", "fleet.lease.view", "fleet.lease.create", "fleet.lease.post",
+      "fleet.lease_receipt.create"],
   },
   {
     code: "hr_payroll_officer", name: "HR / Payroll Officer",
