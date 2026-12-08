@@ -278,6 +278,29 @@ npm test
 
 `npm run db:reset` drops and recreates the development schema and demo data.
 
+### Hosted database (Supabase)
+
+The hosted database is a Supabase Postgres project (region eu-west-1, Ireland). Its connection
+settings live in `.env.supabase.local` (never committed): `DATABASE_ADMIN_URL` (the `postgres` user
+over the **session pooler**, port 5432), `APP_DB_PASSWORD`, and `DATABASE_URL` (the restricted
+`churchos_app` user, written `churchos_app.<project-ref>` on the pooler). Values in that file take
+precedence over `.env`, so the same scripts run against Supabase:
+
+```powershell
+npx tsx --env-file=.env.supabase.local scripts/migrate.ts
+```
+
+```powershell
+npx tsx --env-file=.env.supabase.local scripts/seed.ts
+```
+
+Church OS does not use Supabase's Data API or its keys: the app connects to Postgres directly, under
+row-level security. Migration 0015 removes the schema and object grants Supabase gives the API roles
+(`anon`, `authenticated`, `service_role`), so nothing in `public` is reachable through the API even
+with a project key. Migration 0016 hashes the audit chain with core `sha256()` because Supabase keeps
+pgcrypto in a schema the app user cannot use. Never run `npm test` against Supabase: the tests wipe
+the database they use.
+
 ## Demo data (fictional)
 
 Two dioceses: **Diocese of Murang'a** (with invented parishes, people and figures) and the fictional **Tumaini (Demo)**, the second used to prove
