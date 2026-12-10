@@ -13,12 +13,14 @@ export const PHASES: Record<number, string> = {
  * section. Features without a section yet show their planned phase.
  */
 export function FeaturePage({
-  moduleSlug, subSlug, tab, sections, keep,
+  moduleSlug, subSlug, tab, sections, keep, navigationInSection,
 }: {
   moduleSlug: string;
   subSlug: string;
   tab?: string;
-  sections?: Record<string, () => React.ReactNode>;
+  sections?: Record<string, (navigation?: React.ReactNode) => React.ReactNode>;
+  /** This feature places the tab navigation in its own content. */
+  navigationInSection?: string;
   /** Query values carried across tabs (e.g. the selected books). */
   keep?: Record<string, string | undefined>;
 }) {
@@ -28,19 +30,9 @@ export function FeaturePage({
   const active: Feature = s.features.find((x) => x.slug === tab) ?? s.features.find((x) => x.ready) ?? s.features[0];
   const base = subSlug ? `/${m.slug}/${s.slug}` : `/${m.slug}`;
   const render = sections?.[active.slug];
+  const sectionPlacesNavigation = !!render && active.slug === navigationInSection;
   const extra = Object.entries(keep ?? {}).filter(([, v]) => v).map(([k, v]) => `&${k}=${encodeURIComponent(v!)}`).join("");
-
-  return (
-    <>
-      <header className="relative mb-5 overflow-hidden rounded-2xl border-2 border-ocean bg-gradient-to-br from-ocean-900 via-ocean to-ocean-700 px-6 py-5 text-white shadow-md shadow-ocean/20">
-        <span aria-hidden className="pointer-events-none absolute -right-10 -top-16 h-48 w-48 rounded-full bg-mint/15 blur-2xl" />
-        <nav aria-label="Breadcrumb" className="text-xs font-extrabold uppercase tracking-[0.18em] text-mint">
-          {m.label} <span className="mx-1 text-ice/50">›</span> {s.label}
-        </nav>
-        <h1 className="mt-1 text-2xl font-black tracking-tight">{s.label}</h1>
-        {s.blurb && <p className="mt-1 max-w-3xl text-sm text-ice/85">{s.blurb}</p>}
-      </header>
-      {s.features.length > 1 && (
+  const navigation = s.features.length > 1 && (
         <nav aria-label={`${s.label} features`} className="mb-5 flex flex-wrap gap-1 rounded-2xl border-2 border-ocean/20 bg-white p-1.5">
           {s.features.map((x) => {
             const current = x.slug === active.slug;
@@ -54,8 +46,24 @@ export function FeaturePage({
             );
           })}
         </nav>
+  );
+
+  return (
+    <>
+      {sectionPlacesNavigation ? <h1 className="sr-only">{s.label}</h1> : (
+        <>
+          <header className="relative mb-5 overflow-hidden rounded-2xl border-2 border-ocean bg-gradient-to-br from-ocean-900 via-ocean to-ocean-700 px-6 py-5 text-white shadow-md shadow-ocean/20">
+            <span aria-hidden className="pointer-events-none absolute -right-10 -top-16 h-48 w-48 rounded-full bg-mint/15 blur-2xl" />
+            <nav aria-label="Breadcrumb" className="text-xs font-extrabold uppercase tracking-[0.18em] text-mint">
+              {m.label} <span className="mx-1 text-ice/50">›</span> {s.label}
+            </nav>
+            <h1 className="mt-1 text-2xl font-black tracking-tight">{s.label}</h1>
+            {s.blurb && <p className="mt-1 max-w-3xl text-sm text-ice/85">{s.blurb}</p>}
+          </header>
+          {navigation}
+        </>
       )}
-      {render ? render() : (
+      {render ? render(sectionPlacesNavigation ? navigation : undefined) : (
         <Card>
           <p className="text-sm text-ink/80">
             <strong className="text-ocean">{active.label}</strong> is part of <strong className="text-ocean">{s.label}</strong> and

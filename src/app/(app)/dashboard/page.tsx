@@ -5,5 +5,6 @@ export const metadata = { title: "Dashboard" };
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const { tab } = await searchParams;
-  return <FeaturePage moduleSlug="dashboard" subSlug="" tab={tab} sections={{ overview: () => <Overview /> }} />;
+  return <FeaturePage moduleSlug="dashboard" subSlug="" tab={tab} navigationInSection="overview"
+    sections={{ overview: (navigation) => <Overview navigation={navigation} /> }} />;
 }

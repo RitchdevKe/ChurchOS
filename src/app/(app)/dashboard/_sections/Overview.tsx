@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlertTriangle, ArrowUpRight, Building2, CircleAlert, ClipboardCheck, HandCoins, Info, Landmark, Wallet } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, Building2, CircleAlert, ClipboardCheck, HandCoins, Landmark, Wallet } from "lucide-react";
 import { requireContext } from "@/lib/auth/session";
 import { withTenant } from "@/lib/db";
 import { scopeFor } from "@/lib/rbac/authz";
@@ -64,12 +64,11 @@ function Progress({ value, colour = "#1FA37F" }: { value: number; colour?: strin
   );
 }
 
-export default async function OverviewSection() {
+export default async function OverviewSection({ navigation }: { navigation?: React.ReactNode }) {
   const ctx = await requireContext();
   const p = ctx.principal;
   const scope = scopeFor(p, "dashboard.dashboard.view");
   const ids = scope === "all" ? null : [...scope];
-  const tenantWide = scope === "all";
 
   const data = await withTenant({ tenantId: ctx.tenant.id, userId: ctx.user.id }, async (tx) => {
     const counts = await tx<{ kind: string; n: number }[]>`
@@ -116,29 +115,11 @@ export default async function OverviewSection() {
   const fundTotal = (data.funds.unrestricted ?? 0) + (data.funds.designated ?? 0) + (data.funds.restricted ?? 0);
   // Sample weekly submission state for the real submission points in scope.
   const states = ["verified", "submitted", "verified", "pending", "verified", "returned", "submitted", "verified"] as const;
-  const asOf = fmtDateTime(new Date(), ctx.tenant.timezone);
   // Widget visibility per role (Settings > Widgets). Display only; data stays scoped by permissions.
   const show = (code: string) => !data.hidden.has(code);
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 className="text-2xl font-black text-ocean">Welcome, {ctx.user.displayName.split(" ")[0]}</h2>
-          <p className="mt-0.5 text-sm text-ink/60">
-            <span className="font-semibold text-ocean">{tenantWide ? "Whole diocese" : "Your assigned units"}</span> · as of {asOf}
-          </p>
-        </div>
-        <Link href="/reports/financial" className="inline-flex items-center gap-1.5 rounded-xl bg-ocean px-4 py-2 text-sm font-bold text-white hover:bg-ocean-700">
-          Open reports <ArrowUpRight className="h-4 w-4" />
-        </Link>
-      </div>
-
-      <div role="note" className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
-        <Info className="mt-0.5 h-4 w-4 shrink-0" />
-        <span>Panels marked <strong>Sample</strong> show illustrative figures until collections and accounting go live in Phase 2. Structure, funds, roles and activity are live.</span>
-      </div>
-
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {show("kpi-structure") && <Kpi label={L.parish_plural ?? "Parishes"} value={data.counts.parish ?? 0} icon={<Building2 className="h-5 w-5" />} bar="#174A7C">
           <div className="flex flex-wrap gap-1.5">
@@ -158,6 +139,13 @@ export default async function OverviewSection() {
         {show("kpi-awaiting") && <Kpi label="Awaiting action" value={7} icon={<ClipboardCheck className="h-5 w-5" />} bar="#2F72B8" sample>
           <div className="flex flex-wrap gap-1.5"><Chip>Verify: 4</Chip><Chip>Approve: 2</Chip><Chip>Post: 1</Chip></div>
         </Kpi>}
+      </div>
+
+      <div className="flex flex-wrap items-start justify-between gap-3 [&>nav]:mb-0">
+        {navigation}
+        <Link href="/reports/financial" className="inline-flex items-center gap-1.5 rounded-xl bg-ocean px-4 py-2 text-sm font-bold text-white hover:bg-ocean-700">
+          Open reports <ArrowUpRight className="h-4 w-4" />
+        </Link>
       </div>
 
       <div className="grid gap-5 xl:grid-cols-3">
