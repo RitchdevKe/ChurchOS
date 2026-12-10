@@ -28,6 +28,49 @@ export function canSeeRecord(p: Principal, kind: Kind, ownerUnitId: string) {
   return can(p, KINDS[kind].viewPermission, { orgUnitId: ownerUnitId });
 }
 
+export async function browseRegistrations(tx: Tx, p: Principal, f: {
+  kind?: Kind; q?: string; ownerId: string | null; offset: number; limit: number;
+}) {
+  const scope = registryScope(p);
+  const ids = scope === "all" ? null : [...scope];
+  const allKinds: Kind[] = [];
+  const kindUnits: Record<string, string[]> = {};
+  for (const kind of KIND_ORDER) {
+    const allowed = scopeFor(p, KINDS[kind].viewPermission);
+    if (allowed === "all") allKinds.push(kind);
+    else kindUnits[kind] = [...allowed];
+  }
+  const search = f.q?.trim() ?? "";
+  const [result] = await tx<{
+    total: number; rows: (Omit<RegistrationRow, "registered_at"> & { registered_at: string })[];
+    units: { id: string; name: string }[];
+  }[]>`
+    WITH scoped AS (
+      SELECT r.id, r.kind, r.record_id, r.number, r.status, r.owner_org_unit_id, o.name AS owner, o.kind AS owner_kind,
+             r.steward_user_id, su.display_name AS steward, su.status AS steward_status,
+             r.registered_at, rb.display_name AS registered_by_name,
+             CASE WHEN r.kind = ANY(${allKinds}::text[])
+                OR (${tx.json(kindUnits)}::jsonb -> r.kind) ? r.owner_org_unit_id::text
+                  THEN ${tx.unsafe(NAME_CASE)} END AS name
+        FROM registrations r JOIN org_units o ON o.id = r.owner_org_unit_id
+        LEFT JOIN users su ON su.id = r.steward_user_id LEFT JOIN users rb ON rb.id = r.registered_by
+       WHERE (${ids}::uuid[] IS NULL OR r.owner_org_unit_id = ANY(${ids}::uuid[]))
+    ), matched AS (
+      SELECT * FROM scoped WHERE (${f.kind ?? null}::text IS NULL OR kind = ${f.kind ?? null})
+        AND (${f.ownerId}::uuid IS NULL OR owner_org_unit_id = ${f.ownerId})
+        AND (${search} = '' OR strpos(lower(number), lower(${search})) > 0
+          OR strpos(lower(coalesce(name, '')), lower(${search})) > 0 OR strpos(lower(owner), lower(${search})) > 0)
+    ), page_rows AS (
+      SELECT * FROM matched ORDER BY registered_at DESC, number LIMIT ${f.limit} OFFSET ${f.offset}
+    ), owners AS (
+      SELECT DISTINCT owner_org_unit_id AS id, owner AS name FROM scoped
+    )
+    SELECT (SELECT count(*)::int FROM matched) AS total,
+           coalesce((SELECT jsonb_agg(page_rows ORDER BY registered_at DESC, number) FROM page_rows), '[]'::jsonb) AS rows,
+           coalesce((SELECT jsonb_agg(owners ORDER BY name, id) FROM owners), '[]'::jsonb) AS units`;
+  return result;
+}
+
 export async function listRegistrations(tx: Tx, p: Principal, f: { kind?: Kind | null; q?: string | null; ownerId?: string | null; id?: string; limit?: number } = {}) {
   const scope = registryScope(p);
   if (scope !== "all" && scope.size === 0) return [];

@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { closeSql, withTenant, type Tx } from "@/lib/db";
 import { loadPrincipal } from "@/lib/rbac/authz";
 import { KINDS, TABLE_TRACE } from "@/lib/registry/catalog";
-import { linkCounts, listRegistrations, registryHealth } from "@/lib/registry/queries";
+import { browseRegistrations, linkCounts, listRegistrations, registryHealth } from "@/lib/registry/queries";
 import type { SeedResult } from "../scripts/lib/seeder";
 import { freshDatabase } from "./fixtures";
 
@@ -138,5 +138,28 @@ describe("scope and privacy", () => {
     const links = await inT((tx) => linkCounts(tx, "vehicle", v.id));
     expect(links.find((l) => l.table === "trips")?.n).toBeGreaterThan(5);
     expect(links.find((l) => l.table === "fuel_entries")?.n).toBeGreaterThan(0);
+  });
+
+  it("paginates filtered Registry results without indexing restricted names for search", async () => {
+    const finance = await principal(U.finSJ);
+    const officer = await principal(U.fleetSJ);
+    await inT(async (tx) => {
+      const filter = { kind: "person" as const, ownerId: null, offset: 0, limit: 1 };
+      const first = await browseRegistrations(tx, finance, filter);
+      expect(first.total).toBeGreaterThan(0);
+      const [hidden] = first.rows;
+      expect(hidden.name).toBeNull();
+      const [visible] = await listRegistrations(tx, officer, { id: hidden.id });
+      expect(visible.name).toBeTruthy();
+      const matches = await browseRegistrations(tx, finance, { ...filter, q: hidden.number });
+      expect(matches.rows).toEqual(first.rows);
+      expect((await browseRegistrations(tx, finance, { ...filter, q: visible.name! })).total).toBe(0);
+      const next = await browseRegistrations(tx, finance, { ...filter, offset: 1 });
+      expect(next.total).toBe(first.total);
+      expect(next.rows.every((row) => row.id !== hidden.id)).toBe(true);
+      const ownerFiltered = await browseRegistrations(tx, finance, { ...filter, ownerId: hidden.owner_org_unit_id });
+      expect(ownerFiltered.units).toEqual(first.units);
+      expect(ownerFiltered.rows.every((row) => row.owner_org_unit_id === hidden.owner_org_unit_id)).toBe(true);
+    });
   });
 });

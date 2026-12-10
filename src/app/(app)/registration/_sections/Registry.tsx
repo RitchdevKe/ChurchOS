@@ -2,72 +2,90 @@ import Link from "next/link";
 import { requireContext } from "@/lib/auth/session";
 import { withTenant } from "@/lib/db";
 import { can, scopeFor } from "@/lib/rbac/authz";
-import { KINDS, KIND_ORDER, tableLabel, type Kind } from "@/lib/registry/catalog";
-import { listRegistrations, recentChanges, registryHealth, registryScope } from "@/lib/registry/queries";
-import { Badge, Card, NoAccess, SectionIntro, Table, Td, btnPrimary, fmtDate, fmtDateTime, inputCls, labelCls } from "@/components/ui";
+import { KINDS, tableLabel, type Kind } from "@/lib/registry/catalog";
+import { browseRegistrations, recentChanges, registryHealth, registryScope } from "@/lib/registry/queries";
+import { Badge, Card, NoAccess, Table, Td, btnMint, btnPrimary, fmtDate, fmtDateTime, inputCls, labelCls } from "@/components/ui";
 import { ChangeSummary } from "./ChangeSummary";
 
-const isKind = (k?: string): k is Kind => !!k && k in KINDS;
+const isKind = (k?: string): k is Kind => typeof k === "string" && Object.hasOwn(KINDS, k);
+const base = "/registration/registry";
+const pageSize = 25;
+const groups: { label: string; kinds: Kind[] }[] = [
+  { label: "Organisation and people", kinds: ["org_unit", "association", "person", "user"] },
+  { label: "Finance and ownership", kinds: ["financial_entity", "fund", "legal_entity"] },
+  { label: "Assets and fleet", kinds: ["property", "institution", "vehicle", "driver"] },
+];
 
-export async function RecordsSection({ kind, q, owner }: { kind?: string; q?: string; owner?: string }) {
+export async function RecordsSection({ kind, q, owner, page }: { kind?: string; q?: string; owner?: string; page?: string }) {
   const ctx = await requireContext();
   const p = ctx.principal;
   const scope = registryScope(p);
   if (scope !== "all" && scope.size === 0) return <NoAccess />;
-  const ownerId = owner && /^[0-9a-f-]{36}$/i.test(owner) ? owner : null;
-  const { rows, units, counts } = await withTenant({ tenantId: ctx.tenant.id, userId: ctx.user.id }, async (tx) => {
-    const all = await listRegistrations(tx, p, { ownerId, q, limit: 2000 });
-    const units = [...new Map(all.map((r) => [r.owner_org_unit_id, r.owner])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
-    const counts = new Map<string, number>();
-    for (const r of all) counts.set(r.kind, (counts.get(r.kind) ?? 0) + 1);
-    return { rows: all.filter((r) => !isKind(kind) || r.kind === kind), units, counts };
-  });
+  const ownerId = typeof owner === "string" && /^[0-9a-f-]{36}$/i.test(owner) ? owner : null;
+  const search = typeof q === "string" ? q.trim().slice(0, 160) : "";
+  const recordKind = isKind(kind) ? kind : undefined;
+  const currentPage = typeof page === "string" && /^[1-9]\d{0,5}$/.test(page) ? Number(page) : 1;
+  const offset = (currentPage - 1) * pageSize;
+  const { rows, units, total } = await withTenant({ tenantId: ctx.tenant.id, userId: ctx.user.id }, (tx) =>
+    browseRegistrations(tx, p, { ownerId, q: search, kind: recordKind, offset, limit: pageSize }));
+  const pageUrl = (n: number) => {
+    const params = new URLSearchParams({ tab: "records" });
+    if (search) params.set("q", search);
+    if (recordKind) params.set("kind", recordKind);
+    if (ownerId) params.set("owner", ownerId);
+    if (n !== 1) params.set("page", String(n));
+    return `${base}?${params}`;
+  };
 
   return (
-    <>
-      <SectionIntro text="Everything registered once in Registration: units, people, logins, legal owners, books, funds, vehicles, properties, institutions and drivers. Each has a registration number, an owning unit that answers for it, and a named steward. Every trip, collection, journal and fuel entry points back to these records." />
-      <div className="mb-4 flex flex-wrap gap-2">
-        <Link href={`/registration/registry?tab=records${ownerId ? `&owner=${ownerId}` : ""}`}
-          className={`rounded-full px-3 py-1 text-xs font-bold ${!isKind(kind) ? "bg-ocean text-white" : "bg-ice text-ocean"}`}>
-          All <span className="opacity-70">{[...counts.values()].reduce((a, b) => a + b, 0)}</span>
-        </Link>
-        {KIND_ORDER.filter((k) => counts.get(k)).map((k) => (
-          <Link key={k} href={`/registration/registry?tab=records&kind=${k}${ownerId ? `&owner=${ownerId}` : ""}`}
-            className={`rounded-full px-3 py-1 text-xs font-bold ${kind === k ? "bg-ocean text-white" : "bg-ice text-ocean"}`}>
-            {KINDS[k].label} <span className="opacity-70">{counts.get(k)}</span>
-          </Link>
-        ))}
-      </div>
-      <Card>
-        <form className="mb-4 grid gap-3 sm:grid-cols-[1fr_16rem_auto]" action="/registration/registry">
+    <Card title="Find a record">
+        <form className="mb-5 grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(12rem,1.3fr)_minmax(10rem,1fr)_minmax(10rem,1fr)_auto]" action={base}>
           <input type="hidden" name="tab" value="records" />
-          {isKind(kind) && <input type="hidden" name="kind" value={kind} />}
           <div><label className={labelCls} htmlFor="rg-q">Search</label>
-            <input id="rg-q" name="q" defaultValue={q ?? ""} placeholder="Number, name or unit" className={inputCls} /></div>
+            <input id="rg-q" type="search" name="q" maxLength={160} defaultValue={search} placeholder="Record name, number or unit" className={inputCls} /></div>
+          <div><label className={labelCls} htmlFor="rg-kind">Record type</label>
+            <select id="rg-kind" name="kind" defaultValue={recordKind ?? ""} className={inputCls}>
+              <option value="">All types</option>
+              {groups.map((group) => <optgroup key={group.label} label={group.label}>
+                {group.kinds.map((key) => <option key={key} value={key}>{KINDS[key].label}</option>)}
+              </optgroup>)}
+            </select></div>
           <div><label className={labelCls} htmlFor="rg-owner">Owning unit</label>
             <select id="rg-owner" name="owner" defaultValue={ownerId ?? ""} className={inputCls}>
-              <option value="">Any</option>
-              {units.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+              <option value="">All units</option>
+              {units.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
             </select></div>
-          <div className="flex items-end"><button className={btnPrimary}>Filter</button></div>
+          <div className="flex items-center gap-3"><button className={btnPrimary}>Filter</button>
+            {(search || recordKind || ownerId) && <Link href={base} className="text-sm font-bold text-ocean underline">Clear</Link>}</div>
         </form>
-        <Table head={["Number", "Record", "Owning unit", "Steward", "Registered"]} empty="Nothing registered matches.">
-          {rows.slice(0, 500).map((r) => (
+        <div className="mb-3 flex items-baseline justify-between gap-3 border-t border-ice-200 pt-4">
+          <h3 className="font-extrabold text-ocean">Registered records</h3>
+          <span className="shrink-0 text-xs text-ink/70">{total.toLocaleString("en-KE")} {total === 1 ? "record" : "records"}</span>
+        </div>
+        <Table head={["Record", "Owning unit", "Steward", "Registered"]} empty={offset ? "There are no records on this page." : "No registered records match these filters."}>
+          {rows.map((r) => (
             <tr key={r.id}>
-              <Td><Link href={`/registration/registry/${r.id}`} className="font-mono text-xs font-bold text-ocean underline">{r.number}</Link></Td>
               <Td>
-                <span className="font-semibold">{r.name ?? <span className="italic text-ink/50">Restricted</span>}</span>
-                <div className="text-xs text-ink/60">{KINDS[r.kind].label}{r.status !== "active" && " · archived"}</div>
+                <Link href={`${base}/${r.id}`} className="font-bold text-ocean underline decoration-ocean/30 underline-offset-2 hover:decoration-ocean">
+                  {r.name ?? "Restricted record"}
+                </Link>
+                <div className="mt-1 text-xs text-ink/70"><span className="font-mono">{r.number}</span> · {KINDS[r.kind].label}
+                  {r.status !== "active" && " · Archived"}</div>
               </Td>
               <Td>{r.owner}</Td>
-              <Td>{r.steward ? <>{r.steward}{r.steward_status !== "active" && <> <Badge tone="amber">inactive</Badge></>}</> : <Badge tone="amber">none</Badge>}</Td>
+              <Td>{r.steward ? <>{r.steward}{r.steward_status !== "active" && <> <Badge tone="amber">Inactive</Badge></>}</> : <Badge tone="amber">Unassigned</Badge>}</Td>
               <Td className="text-xs">{fmtDate(r.registered_at, ctx.tenant.timezone)}<div className="text-ink/60">{r.registered_by_name ?? "system"}</div></Td>
             </tr>
           ))}
         </Table>
-        {rows.length > 500 && <p className="mt-2 text-xs text-ink/60">Showing the first 500 of {rows.length}. Narrow the search.</p>}
-      </Card>
-    </>
+        {(currentPage > 1 || offset + pageSize < total) && <nav aria-label="Registry pages" className="mt-4 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs text-ink/70">{rows.length ? `${offset + 1}–${offset + rows.length} of ${total}` : "No records on this page"}</p>
+          <div className="flex gap-2">
+            {currentPage > 1 && <Link href={pageUrl(currentPage - 1)} className={btnMint}>Previous</Link>}
+            {offset + pageSize < total && <Link href={pageUrl(currentPage + 1)} className={btnMint}>Next</Link>}
+          </div>
+        </nav>}
+    </Card>
   );
 }
 
@@ -81,22 +99,21 @@ export async function ChangesSection({ table, user }: { table?: string; user?: s
     return <Card><p className="text-sm text-ink/70">The diocese-wide change log is for diocesan oversight roles. Each record&apos;s own history is on its registry page.</p></Card>;
   }
   const seePeople = scopeFor(p, "registration.person.view") === "all";
-  const userId = user && /^[0-9a-f-]{36}$/i.test(user) ? user : null;
+  const userId = typeof user === "string" && /^[0-9a-f-]{36}$/i.test(user) ? user : null;
+  const tableName = typeof table === "string" ? table : null;
   const { rows, tables, users } = await withTenant({ tenantId: ctx.tenant.id, userId: ctx.user.id }, async (tx) => {
-    const rows = await recentChanges(tx, { table: table || null, userId, limit: 200 });
+    const rows = await recentChanges(tx, { table: tableName || null, userId, limit: 200 });
     const tables = await tx<{ table_name: string }[]>`SELECT DISTINCT table_name FROM record_changes ORDER BY 1`;
     const users = await tx<{ id: string; display_name: string }[]>`
       SELECT id, display_name FROM users WHERE id IN (SELECT DISTINCT changed_by FROM record_changes WHERE changed_by IS NOT NULL) ORDER BY 2`;
     return { rows, tables, users };
   });
   return (
-    <>
-      <SectionIntro text="Every insert, change and deletion, written by the database itself as it happens, with who made it. Nobody can edit or remove an entry, the app included. Passwords and secrets are never copied in." />
-      <Card>
+      <Card title="Recent changes">
         <form className="mb-4 grid gap-3 sm:grid-cols-[1fr_1fr_auto]" action="/registration/registry">
           <input type="hidden" name="tab" value="changes" />
           <div><label className={labelCls} htmlFor="ch-table">Records</label>
-            <select id="ch-table" name="table" defaultValue={table ?? ""} className={inputCls}>
+            <select id="ch-table" name="table" defaultValue={tableName ?? ""} className={inputCls}>
               <option value="">All</option>
               {tables.map((t) => <option key={t.table_name} value={t.table_name}>{tableLabel(t.table_name)}</option>)}
             </select></div>
@@ -105,7 +122,8 @@ export async function ChangesSection({ table, user }: { table?: string; user?: s
               <option value="">Anyone</option>
               {users.map((u) => <option key={u.id} value={u.id}>{u.display_name}</option>)}
             </select></div>
-          <div className="flex items-end"><button className={btnPrimary}>Filter</button></div>
+          <div className="flex items-end gap-3"><button className={btnPrimary}>Filter</button>
+            {(tableName || userId) && <Link href={`${base}?tab=changes`} className="self-center text-sm font-bold text-ocean underline">Clear</Link>}</div>
         </form>
         <Table head={["When", "Who", "Records", "Change"]} empty="No changes recorded yet.">
           {rows.map((c) => (
@@ -120,7 +138,6 @@ export async function ChangesSection({ table, user }: { table?: string; user?: s
           ))}
         </Table>
       </Card>
-    </>
   );
 }
 
@@ -133,12 +150,11 @@ export async function HealthSection() {
   const bad = checks.filter((c) => c.count > 0).length;
   return (
     <>
-      <SectionIntro text="Checks that every record traces back to Registration, has an owner and a steward, and is covered by the change log." />
       <div className={`mb-5 rounded-2xl border-2 px-5 py-4 text-sm font-bold ${bad ? "border-amber-400 bg-amber-50 text-amber-900" : "border-mint bg-mint/10 text-ocean"}`}>
         {bad ? `${bad} of ${checks.length} checks need attention.` : `All ${checks.length} checks pass.`}
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
-        {checks.map((c) => (
+        {[...checks].sort((a, b) => Number(b.count > 0) - Number(a.count > 0)).map((c) => (
           <Card key={c.key} title={c.label} actions={<Badge tone={c.count ? "amber" : "mint"}>{c.count ? c.count : "OK"}</Badge>}>
             <p className="text-sm text-ink/70">{c.detail}</p>
             {c.count > 0 && c.rows && c.rows.length > 0 && (
