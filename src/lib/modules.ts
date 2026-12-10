@@ -18,8 +18,8 @@ export const MODULES: ModuleDef[] = [
   { id: "dashboard", slug: "dashboard", label: "Dashboard", icon: "LayoutDashboard", permPrefix: "dashboard", subs: [
     { slug: "", label: "Overview", permission: "dashboard.dashboard.view", features: [
       f("overview", "Overview", 1, true), f("financial-kpis", "Financial KPIs", 2, true), f("operational-kpis", "Operational KPIs", 4, true)] },
-    { slug: "queues", label: "Workflow queues", features: [
-      f("verification", "Collection verification", 2), f("approvals", "Approvals", 2), f("payments", "Payment batches", 3)] },
+    { slug: "queues", label: "Workflow queues", permission: "dashboard.dashboard.view", features: [
+      f("verification", "Collection verification", 2, true), f("approvals", "Approvals", 2, true), f("payments", "Payment batches", 3)] },
     { slug: "alerts", label: "Alerts & exceptions", features: [
       f("submissions", "Missing submissions", 2), f("variances", "Variances", 2), f("expiries", "Expiring documents", 4)] },
     { slug: "workspace", label: "My workspace", features: [

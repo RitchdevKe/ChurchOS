@@ -3,6 +3,7 @@ import { closeSql, withTenant } from "@/lib/db";
 import { collectionRecords, confirmed, expenseJournals, openRequests, overviewDates, overviewTotals } from "@/lib/dashboard-overview";
 import { loadPrincipal } from "@/lib/rbac/authz";
 import { kpiGroups, kpiRecords, kpiTotals } from "@/lib/dashboard-kpis";
+import { readQueue } from "@/lib/dashboard-queues";
 import { todayIn } from "@/lib/fleet/queries";
 import type { SeedResult } from "../scripts/lib/seeder";
 import { freshDatabase } from "./fixtures";
@@ -79,6 +80,49 @@ describe("live Overview and source records", () => {
         SELECT unit FROM (${kpiRecords(tx, parish, "collection-queue", today, timezone)}) b`;
       expect(batches.length).toBeGreaterThan(0);
       expect(batches.every((batch) => batch.unit === "Kambi Outstation")).toBe(true);
+    });
+  });
+
+  it("lists only unresolved collection work, with scoped source links and stable filter counts", async () => {
+    const today = todayIn("Africa/Nairobi");
+    await withTenant({ tenantId: diocese.id }, async (tx) => {
+      const admin = await loadPrincipal(tx, diocese.id, diocese.users.dfa);
+      const all = await readQueue(tx, admin, "verification", today, null, 1);
+      expect(all.counts).toMatchObject({ submitted: 1, returned: 1 });
+      expect(all.counts.verified).toBeGreaterThan(0);
+      expect(all.rows).toHaveLength(Object.values(all.counts).reduce((sum, count) => sum + count, 0));
+      expect(all.rows.every((row) => row.owner && row.href === `/finance/collections/${row.id}`)).toBe(true);
+      const returned = await readQueue(tx, admin, "verification", today, "returned", 1);
+      expect(returned.counts).toEqual(all.counts);
+      expect(returned.rows.map((row) => row.stage)).toEqual(["returned"]);
+      expect((await readQueue(tx, admin, "verification", today, null, 2)).rows).toEqual([]);
+      const officer = await loadPrincipal(tx, diocese.id, diocese.users.kambi);
+      const local = await readQueue(tx, officer, "verification", today, null, 1);
+      expect(local.rows.length).toBeGreaterThan(0);
+      expect(local.rows.every((row) => row.unit === "Kambi Outstation")).toBe(true);
+    });
+  });
+
+  it("links unresolved approvals and excludes rows when their source permission is missing", async () => {
+    const today = todayIn("Africa/Nairobi");
+    await withTenant({ tenantId: diocese.id }, async (tx) => {
+      const admin = await loadPrincipal(tx, diocese.id, diocese.users.dfa);
+      const [draft] = await tx<{ id: string }[]>`
+        INSERT INTO expense_budgets (tenant_id, financial_entity_id, period_id, fund_id, account_id, limit_minor, owner_id)
+        SELECT b.tenant_id, b.financial_entity_id, b.period_id, b.fund_id, a.id, 4500000, b.owner_id
+          FROM expense_budgets b JOIN ledger_accounts a ON a.financial_entity_id = b.financial_entity_id AND a.code = '5010'
+        RETURNING id`;
+      const all = await readQueue(tx, admin, "approvals", today, null, 1);
+      expect(all.counts).toMatchObject({ journal: 2, budget: 1 });
+      expect(all.rows.filter((row) => row.stage === "journal").every((row) => row.href === `/accounting/journals/${row.id}`)).toBe(true);
+      const [budget] = (await readQueue(tx, admin, "approvals", today, "budget", 1)).rows;
+      expect(budget).toMatchObject({ id: draft.id, owner: "Grace Achieng", amount: "4500000" });
+      expect(budget.href).toMatch(new RegExp(`/finance/budgets\\?fe=.*#budget-${draft.id}$`));
+      const officer = await loadPrincipal(tx, diocese.id, diocese.users.kambi);
+      expect(await readQueue(tx, officer, "approvals", today, null, 1)).toEqual({ counts: {}, rows: [] });
+      const noHealth = { ...admin, grants: admin.grants.filter((g) => g.permission !== "welfare.health.view") };
+      const welfare = await readQueue(tx, noHealth, "approvals", today, "welfare", 1);
+      expect(welfare.rows.some((row) => row.detail === "Health expense")).toBe(false);
     });
   });
 });
