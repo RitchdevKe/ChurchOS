@@ -67,6 +67,9 @@ export const TABLE_TRACE: Record<string, Trace> = {
   drivers: { registered: "driver" },
   associations: { registered: "association" },
 
+  registration_bank_accounts: { via: [["financial_entity_id", "financial_entity"], ["ledger_account_id", "ledger_accounts"], ["owner_id", "user"]] },
+  registration_partners: { via: [["person_id", "person"], ["legal_entity_id", "legal_entity"], ["owner_id", "user"]] },
+
   // Organisation and governance
   org_unit_relationships: { via: [["child_id", "org_unit"], ["parent_id", "org_unit"]] },
   org_unit_status_history: { via: [["org_unit_id", "org_unit"]] },
@@ -160,6 +163,7 @@ export function linksTo(kind: Kind): { table: string; column: string }[] {
 
 /** Plain names for tables, used on trail pages and the change log. */
 export const TABLE_LABEL: Record<string, string> = {
+  registration_bank_accounts: "Bank accounts", registration_partners: "Suppliers and donors",
   org_units: "Organisational units", persons: "People", users: "User accounts", legal_entities: "Legal owners",
   financial_entities: "Financial entities", funds: "Funds", vehicles: "Vehicles", properties: "Properties",
   institutions: "Institutions", drivers: "Drivers", org_unit_relationships: "Unit relationships",

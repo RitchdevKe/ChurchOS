@@ -9,6 +9,7 @@ import { seedCustodyHolders } from "./seed-custody";
 import { seedWelfare } from "./seed-welfare";
 import { seedAssociations } from "./seed-associations";
 import { seedPostingMappings } from "./seed-posting";
+import { seedRegistrationRegisters } from "./seed-registration-registers";
 
 /**
  * Demo seed data. Everything here is FICTIONAL: the dioceses, parishes,
@@ -465,6 +466,7 @@ export async function seed(adminUrl: string, opts: { password?: string; admin?: 
       await seedFleet(t, { T1, u1, fes, trustees: trustees.id, smJuridic: smJuridic.id, r1, users1, pBishop, pPriestSJ, user, person, assign });
       await seedAssets(t, { T1, u1, fes, trustees: trustees.id, smJuridic: smJuridic.id, r1, users1, user, person, assign });
       await seedAccounting(t, { T1, u1, fes, r1, users1, user, person, assign });
+      await seedRegistrationRegisters(t, T1);
       await seedCollections(t, { T1, u1, fes, r1, users1, user, person, assign });
       await seedFleetOps(t, { T1, u1, users1, person });
       await seedCustodyHolders(t, { T1, u1, users1 });

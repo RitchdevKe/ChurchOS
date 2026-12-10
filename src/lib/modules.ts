@@ -37,9 +37,9 @@ export const MODULES: ModuleDef[] = [
       f("users", "User accounts", 1, true), f("personnel", "People", 1, true)] },
     { slug: "financial-structure", label: "Financial structure", features: [
       f("entities", "Financial entities", 1, true), f("legal-owners", "Legal owners", 1, true),
-      f("funds", "Funds", 1, true), f("banks", "Bank accounts", 2)] },
+      f("funds", "Funds", 1, true), f("banks", "Bank accounts", 2, true)] },
     { slug: "partners", label: "Suppliers & donors", features: [
-      f("suppliers", "Suppliers", 3), f("donors", "Donors", 2)] },
+      f("suppliers", "Suppliers", 3, true), f("donors", "Donors", 2, true)] },
   ]},
 
   { id: "finance", slug: "finance", label: "Finance", icon: "Wallet", permPrefix: "finance", subs: [
