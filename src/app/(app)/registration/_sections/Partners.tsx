@@ -35,7 +35,7 @@ export default async function Partners({ kind }: { kind: PartnerKind }) {
             if (!p) return null;
             return <tr key={p.id}>
               <Td>
-                {can(ctx.principal, "registration.registry.view", { orgUnitId: r.owner_org_unit_id }) ? <Link className="font-semibold text-ocean underline" href={`/registration/registry/${r.id}`}>{r.name}</Link> : r.name}
+                {can(ctx.principal, "registration.registry.view", { orgUnitId: r.owner_org_unit_id }) ? <Link className="block font-semibold text-ocean underline" href={`/registration/registry/${r.id}`}>{r.name}</Link> : r.name}
                 <div className="mt-1"><Badge tone="grey">{r.kind === "person" ? "Person" : "Legal entity"}</Badge></div>
               </Td>
               <Td>{r.unit}</Td><Td>{p.purpose}</Td><Td>{p.owner}</Td>
