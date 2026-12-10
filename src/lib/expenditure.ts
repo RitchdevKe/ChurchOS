@@ -30,7 +30,7 @@ export const budgetTarget = (b: Pick<Budget, "financial_entity_id" | "reporting_
 export const availableMinor = (b: Budget) =>
   BigInt(b.limit_minor) - BigInt(b.actual_minor) - BigInt(b.reserved_minor);
 
-export async function budgets(tx: Tx, id?: string) {
+export function budgets(tx: Tx, id?: string) {
   return tx<Budget[]>`
     SELECT b.id, b.financial_entity_id, e.reporting_org_unit_id, e.name AS entity, p.name AS period,
            p.status AS period_status, f.name AS fund, a.id AS account_id, a.code || ' ' || a.name AS account,

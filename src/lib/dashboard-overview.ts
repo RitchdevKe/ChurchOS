@@ -1,7 +1,7 @@
 import type { Tx } from "@/lib/db";
 import { entityFilter, scopeFor, type Principal } from "@/lib/rbac/authz";
 
-const dashboard = "dashboard.dashboard.view";
+export const dashboardView = "dashboard.dashboard.view";
 export const collectionView = "finance.collection.view";
 export const journalView = "accounting.journal.view";
 export const requestView = "expenditure.request.view";
@@ -21,16 +21,16 @@ export function overviewDates(today: string) {
 export const overviewRecordsHref = (view: string, today: string) =>
   `/dashboard/records?view=${view}&asOf=${today}`;
 
-export function collectionScope(p: Principal) {
-  const dash = scopeFor(p, dashboard);
-  const source = scopeFor(p, collectionView);
+export function dashboardUnitScope(p: Principal, permission: string) {
+  const dash = scopeFor(p, dashboardView);
+  const source = scopeFor(p, permission);
   if (dash === "all") return source === "all" ? null : [...source];
   return [...dash].filter((id) => source === "all" || source.has(id));
 }
 
-function booksScope(tx: Tx, p: Principal, permission: string, kesOnly = true) {
+export function dashboardBooks(tx: Tx, p: Principal, permission: string, kesOnly = true) {
   const source = entityFilter(p, permission);
-  const dash = entityFilter(p, dashboard);
+  const dash = entityFilter(p, dashboardView);
   return tx`
     SELECT e.id FROM financial_entities e WHERE e.status = 'active'
       AND (NOT ${kesOnly} OR e.reporting_currency = 'KES')
@@ -39,7 +39,7 @@ function booksScope(tx: Tx, p: Principal, permission: string, kesOnly = true) {
 }
 
 export function collectionRecords(tx: Tx, p: Principal, today: string, from: string | null, statuses?: string[]) {
-  const ids = collectionScope(p);
+  const ids = dashboardUnitScope(p, collectionView);
   return tx`
     SELECT b.id, coalesce(b.number, b.service) AS label, o.name AS unit, b.org_unit_id, o.kind AS unit_kind,
            b.collection_date AS day, b.status, b.total_minor AS amount, u.display_name AS owner, b.created_at
@@ -66,7 +66,7 @@ export function expenseJournals(tx: Tx, p: Principal, today: string, from: strin
       FROM journals j JOIN journal_lines l ON l.journal_id = j.id
       JOIN ledger_accounts a ON a.id = l.account_id
       JOIN financial_entities e ON e.id = j.financial_entity_id LEFT JOIN users u ON u.id = j.created_by
-     WHERE j.financial_entity_id IN (${booksScope(tx, p, journalView)})
+     WHERE j.financial_entity_id IN (${dashboardBooks(tx, p, journalView)})
        AND j.status = 'posted' AND a.account_type = 'expense'
        AND j.journal_date BETWEEN ${from}::date AND ${today}::date
      GROUP BY j.id, e.name, u.display_name`;
@@ -76,7 +76,7 @@ export function submittedJournals(tx: Tx, p: Principal) {
   return tx`
     SELECT j.id, j.memo AS label, e.name AS unit, j.journal_date AS day, u.display_name AS owner
       FROM journals j JOIN financial_entities e ON e.id = j.financial_entity_id LEFT JOIN users u ON u.id = j.created_by
-     WHERE j.financial_entity_id IN (${booksScope(tx, p, journalView, false)}) AND j.status = 'submitted'`;
+     WHERE j.financial_entity_id IN (${dashboardBooks(tx, p, journalView, false)}) AND j.status = 'submitted'`;
 }
 
 export function openRequests(tx: Tx, p: Principal) {
@@ -85,11 +85,11 @@ export function openRequests(tx: Tx, p: Principal) {
            u.display_name AS owner
       FROM expense_requests r JOIN expense_budgets b ON b.id = r.budget_id
       JOIN financial_entities e ON e.id = b.financial_entity_id JOIN users u ON u.id = r.owner_id
-     WHERE b.financial_entity_id IN (${booksScope(tx, p, requestView)}) AND r.withdrawn_at IS NULL`;
+     WHERE b.financial_entity_id IN (${dashboardBooks(tx, p, requestView)}) AND r.withdrawn_at IS NULL`;
 }
 
 export function outstationSubmissions(tx: Tx, p: Principal, today: string, week: string) {
-  const ids = collectionScope(p);
+  const ids = dashboardUnitScope(p, collectionView);
   return tx`
     WITH submissions AS (${collectionRecords(tx, p, today, week, submissionStatuses)})
     SELECT o.id AS unit_id, o.name AS unit, b.id, b.label, b.day, b.status, b.owner
@@ -102,9 +102,7 @@ export function outstationSubmissions(tx: Tx, p: Principal, today: string, week:
 }
 
 export function visibleUnits(tx: Tx, p: Principal) {
-  const dash = scopeFor(p, dashboard);
-  const source = scopeFor(p, "registration.org_unit.view");
-  const ids = dash === "all" ? source === "all" ? null : [...source] : [...dash].filter((id) => source === "all" || source.has(id));
+  const ids = dashboardUnitScope(p, "registration.org_unit.view");
   return tx`SELECT id, name, code, kind FROM org_units
     WHERE status = 'active' AND kind IN ('parish', 'outstation', 'deanery')
       AND (${ids}::uuid[] IS NULL OR id = ANY(${ids}::uuid[]))`;
@@ -113,7 +111,7 @@ export function visibleUnits(tx: Tx, p: Principal) {
 export function visibleFunds(tx: Tx, p: Principal) {
   return tx`SELECT f.id, f.name, f.restriction, e.name AS unit
     FROM funds f JOIN financial_entities e ON e.id = f.financial_entity_id
-    WHERE f.status = 'active' AND f.financial_entity_id IN (${booksScope(tx, p, "registration.fund.view", false)})`;
+    WHERE f.status = 'active' AND f.financial_entity_id IN (${dashboardBooks(tx, p, "registration.fund.view", false)})`;
 }
 
 export function ownRoles(tx: Tx, userId: string) {

@@ -2,6 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { closeSql, withTenant } from "@/lib/db";
 import { collectionRecords, confirmed, expenseJournals, openRequests, overviewDates, overviewTotals } from "@/lib/dashboard-overview";
 import { loadPrincipal } from "@/lib/rbac/authz";
+import { kpiGroups, kpiRecords, kpiTotals } from "@/lib/dashboard-kpis";
+import { todayIn } from "@/lib/fleet/queries";
 import type { SeedResult } from "../scripts/lib/seeder";
 import { freshDatabase } from "./fixtures";
 
@@ -47,6 +49,36 @@ describe("live Overview and source records", () => {
       expect(limited.expenses.count).toBe(0);
       expect(limited.requests.count).toBe(0);
       expect(limited.submissions.map((row) => row.unit_id)).toEqual([diocese.units.kambi]);
+    });
+  });
+
+  it("reconciles both KPI tabs with their drill-down records and keeps operational data scoped", async () => {
+    const timezone = "Africa/Nairobi";
+    const today = todayIn(timezone);
+    await withTenant({ tenantId: diocese.id }, async (tx) => {
+      const admin = await loadPrincipal(tx, diocese.id, diocese.users.dfa);
+      const [financial, operational] = await Promise.all([
+        kpiTotals(tx, admin, "financial", today, timezone),
+        kpiTotals(tx, admin, "operational", today, timezone),
+      ]);
+      expect(financial).toHaveLength(kpiGroups.financial.length);
+      expect(operational).toHaveLength(kpiGroups.operational.length);
+      expect(financial.find((kpi) => kpi.key === "budget-balance")).toMatchObject({ count: 1, amount: "2516000" });
+      expect(operational.find((kpi) => kpi.key === "active-vehicles")!.count).toBeGreaterThan(0);
+      for (const entry of [...financial, ...operational]) {
+        const rows = await tx<{ amount: string | null; href: string | null }[]>`
+          SELECT amount::text, href FROM (${kpiRecords(tx, admin, entry.key, today, timezone)}) src`;
+        expect(rows).toHaveLength(entry.count);
+        expect(rows.reduce((sum, row) => sum + BigInt(row.amount ?? 0), 0n).toString()).toBe(entry.amount);
+        if (entry.key !== "submission-gaps") expect(rows.every((row) => row.href?.startsWith("/"))).toBe(true);
+      }
+      const parish = await loadPrincipal(tx, diocese.id, diocese.users.kambi);
+      const restricted = await kpiTotals(tx, parish, "operational", today, timezone);
+      expect(restricted.map((item) => item.key)).toEqual(["collection-queue", "submission-gaps"]);
+      const batches = await tx<{ unit: string }[]>`
+        SELECT unit FROM (${kpiRecords(tx, parish, "collection-queue", today, timezone)}) b`;
+      expect(batches.length).toBeGreaterThan(0);
+      expect(batches.every((batch) => batch.unit === "Kambi Outstation")).toBe(true);
     });
   });
 });

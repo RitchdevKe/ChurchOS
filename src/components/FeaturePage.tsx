@@ -19,8 +19,8 @@ export function FeaturePage({
   subSlug: string;
   tab?: string;
   sections?: Record<string, (navigation?: React.ReactNode) => React.ReactNode>;
-  /** This feature places the tab navigation in its own content. */
-  navigationInSection?: string;
+  /** Features that place the tab navigation in their own content. */
+  navigationInSection?: string | string[];
   /** Query values carried across tabs (e.g. the selected books). */
   keep?: Record<string, string | undefined>;
 }) {
@@ -30,7 +30,8 @@ export function FeaturePage({
   const active: Feature = s.features.find((x) => x.slug === tab) ?? s.features.find((x) => x.ready) ?? s.features[0];
   const base = subSlug ? `/${m.slug}/${s.slug}` : `/${m.slug}`;
   const render = sections?.[active.slug];
-  const sectionPlacesNavigation = !!render && active.slug === navigationInSection;
+  const sectionPlacesNavigation = !!render && (Array.isArray(navigationInSection)
+    ? navigationInSection.includes(active.slug) : active.slug === navigationInSection);
   const extra = Object.entries(keep ?? {}).filter(([, v]) => v).map(([k, v]) => `&${k}=${encodeURIComponent(v!)}`).join("");
   const navigation = s.features.length > 1 && (
         <nav aria-label={`${s.label} features`} className="mb-5 flex flex-wrap gap-1 rounded-2xl border-2 border-ocean/20 bg-white p-1.5">
@@ -50,7 +51,7 @@ export function FeaturePage({
 
   return (
     <>
-      {sectionPlacesNavigation ? <h1 className="sr-only">{s.label}</h1> : (
+      {sectionPlacesNavigation ? <h1 className="sr-only">{active.label}</h1> : (
         <>
           <header className="relative mb-5 overflow-hidden rounded-2xl border-2 border-ocean bg-gradient-to-br from-ocean-900 via-ocean to-ocean-700 px-6 py-5 text-white shadow-md shadow-ocean/20">
             <span aria-hidden className="pointer-events-none absolute -right-10 -top-16 h-48 w-48 rounded-full bg-mint/15 blur-2xl" />
