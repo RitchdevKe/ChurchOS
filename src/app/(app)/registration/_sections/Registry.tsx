@@ -39,7 +39,8 @@ export async function RecordsSection({ kind, q, owner, page }: { kind?: string; 
 
   return (
     <Card title="Find a record">
-        <form className="mb-5 grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(12rem,1.3fr)_minmax(10rem,1fr)_minmax(10rem,1fr)_auto]" action={base}>
+        <form key={JSON.stringify([search, recordKind, ownerId])}
+          className="mb-5 grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(12rem,1.3fr)_minmax(10rem,1fr)_minmax(10rem,1fr)_auto]" action={base}>
           <input type="hidden" name="tab" value="records" />
           <div><label className={labelCls} htmlFor="rg-q">Search</label>
             <input id="rg-q" type="search" name="q" maxLength={160} defaultValue={search} placeholder="Record name, number or unit" className={inputCls} /></div>
@@ -110,7 +111,7 @@ export async function ChangesSection({ table, user }: { table?: string; user?: s
   });
   return (
       <Card title="Recent changes">
-        <form className="mb-4 grid gap-3 sm:grid-cols-[1fr_1fr_auto]" action="/registration/registry">
+        <form key={JSON.stringify([tableName, userId])} className="mb-4 grid gap-3 sm:grid-cols-[1fr_1fr_auto]" action={base}>
           <input type="hidden" name="tab" value="changes" />
           <div><label className={labelCls} htmlFor="ch-table">Records</label>
             <select id="ch-table" name="table" defaultValue={tableName ?? ""} className={inputCls}>
