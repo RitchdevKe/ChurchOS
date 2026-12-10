@@ -51,15 +51,15 @@ export const MODULES: ModuleDef[] = [
       f("rules", "Allocation rules", 2), f("remittances", "Remittances", 2), f("settlement", "Receipt confirmation", 2)] },
     { slug: "income", label: "Income & receipts", features: [
       f("receipts", "Receipts", 2), f("donations", "Donations & grants", 2), f("refunds", "Reversals & refunds", 2)] },
-    { slug: "budgets", label: "Budgets", features: [
-      f("annual", "Annual budgets", 2), f("phasing", "Phasing & revisions", 2), f("variance", "Budget vs actual", 2)] },
+    { slug: "budgets", label: "Budgets", permission: "finance.budget.view", features: [
+      f("annual", "Annual budgets", 2), f("phasing", "Phasing & revisions", 2), f("variance", "Budget vs actual", 2, true)] },
     { slug: "funds-cash", label: "Funds & cash", features: [
       f("funds", "Funds monitoring", 2), f("cash", "Cash position", 2), f("forecast", "Forecast", 2)] },
   ]},
 
   { id: "expenditure", slug: "expenditure", label: "Expenditure", icon: "Receipt", permPrefix: "expenditure", subs: [
-    { slug: "requests", label: "Requests", features: [
-      f("requests", "Expense requests", 3), f("budget-checks", "Budget checks", 3)] },
+    { slug: "requests", label: "Requests", permission: "expenditure.request.view", features: [
+      f("requests", "Expense requests", 3, true), f("budget-checks", "Budget checks", 3, true)] },
     { slug: "procurement", label: "Procurement", features: [
       f("quotations", "Quotations", 3), f("orders", "Purchase orders", 3), f("suppliers", "Supplier performance", 3)] },
     { slug: "receipts-invoices", label: "Receipts & invoices", features: [

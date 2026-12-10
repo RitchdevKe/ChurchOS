@@ -53,13 +53,13 @@ export async function seedAccounting(t: Sql, s: {
     let seq = 0;
     /** Lines: [account code, debit KES, credit KES, note?]. */
     const journal = async (j: { date: string; memo: string; source?: string; evidence?: string; lines: [string, number, number, string?][];
-      maker: string; checker?: string; status: "posted" | "submitted" | "draft" }) => {
+      maker: string; checker?: string; status: "posted" | "submitted" | "draft"; fundId?: string }) => {
       const [row] = await t<{ id: string }[]>`
         INSERT INTO journals (tenant_id, financial_entity_id, journal_date, source_module, memo, evidence_ref, status, created_by)
         VALUES (${T1}, ${fe}, ${j.date}, ${j.source ?? "manual"}, ${j.memo}, ${j.evidence ?? null}, 'draft', ${j.maker}) RETURNING id`;
       for (const [i, [code, dr, cr, note]] of j.lines.entries()) {
-        await t`INSERT INTO journal_lines (tenant_id, financial_entity_id, journal_id, line_no, account_id, debit_minor, credit_minor, description)
-                VALUES (${T1}, ${fe}, ${row.id}, ${i + 1}, ${ids.get(code)!}, ${String(dr * 100)}, ${String(cr * 100)}, ${note ?? null})`;
+        await t`INSERT INTO journal_lines (tenant_id, financial_entity_id, journal_id, line_no, account_id, debit_minor, credit_minor, description, fund_id)
+                VALUES (${T1}, ${fe}, ${row.id}, ${i + 1}, ${ids.get(code)!}, ${String(dr * 100)}, ${String(cr * 100)}, ${note ?? null}, ${j.fundId ?? null})`;
       }
       if (j.status === "draft") return row.id;
       await t`UPDATE journals SET status = 'submitted', submitted_at = now(), submitted_by = ${j.maker} WHERE id = ${row.id}`;
@@ -93,8 +93,19 @@ export async function seedAccounting(t: Sql, s: {
     lines: [["1020", 286_400, 0], ["4010", 0, 198_400], ["4020", 0, 88_000]] });
   await sj.journal({ date: lm(8), memo: "M-Pesa paybill collections for the month to date", evidence: "Paybill statement", maker, checker: priest, status: "posted",
     lines: [["1030", 64_750, 0], ["4010", 0, 31_250], ["4030", 0, 18_500], ["4050", 0, 15_000]] });
-  await sj.journal({ date: lm(12), memo: "KPLC and water bills paid", evidence: "PV 2311", maker, checker: priest, status: "posted",
+  const [general] = await t<{ id: string }[]>`
+    UPDATE funds SET valid_from = LEAST(valid_from, ${lm(1)}::date)
+     WHERE financial_entity_id = ${fes.stJoseph} AND code = 'GEN' RETURNING id`;
+  const utilities = await sj.journal({ date: lm(12), memo: "KPLC and water bills paid", evidence: "PV 2311", maker, checker: priest,
+    status: "posted", fundId: general.id,
     lines: [["5050", 18_640, 0, "KPLC"], ["5050", 4_200, 0, "Murang'a water"], ["1020", 0, 22_840]] });
+  const [budget] = await t<{ id: string }[]>`
+    INSERT INTO expense_budgets (tenant_id, financial_entity_id, period_id, fund_id, account_id, limit_minor, owner_id, approved_by, approved_at)
+    SELECT ${T1}, j.financial_entity_id, j.period_id, ${general.id}, a.id, 6000000, ${users1.finSJ}, ${users1.dfa}, now()
+      FROM journals j JOIN ledger_accounts a ON a.financial_entity_id = j.financial_entity_id AND a.code = '5050'
+     WHERE j.id = ${utilities} RETURNING id`;
+  await t`INSERT INTO expense_requests (tenant_id, budget_id, owner_id, amount_minor, purpose)
+           VALUES (${T1}, ${budget.id}, ${users1.finSJ}, 1200000, 'Water pump electricity top-up')`;
   await sj.journal({ date: lm(18), memo: "Diocesan assessment for the quarter recognised", evidence: "Curia circular FIN/7", maker, checker: priest, status: "posted",
     lines: [["5080", 96_000, 0], ["2020", 0, 96_000]] });
   await sj.journal({ date: lm(25), memo: "Staff salaries and clergy support paid", evidence: "Payroll sheet", maker, checker: priest, status: "posted",
