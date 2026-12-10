@@ -1,0 +1,13 @@
+services:
+  - name: ChurchOS
+    type: web
+    runtime: node
+    plan: free
+    region: frankfurt
+    repo: https://github.com/RitchdevKe/ChurchOS
+    branch: main
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm run start
+    autoDeployTrigger: commit
+    domains:
+      - churchos.myshule.ke
