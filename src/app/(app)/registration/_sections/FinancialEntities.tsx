@@ -1,7 +1,7 @@
 import { requireContext } from "@/lib/auth/session";
 import { withTenant } from "@/lib/db";
 import { entityFilter } from "@/lib/rbac/authz";
-import { Badge, Card, NoAccess, SectionIntro, Table, Td } from "@/components/ui";
+import { Badge, Card, NoAccess, Table, Td } from "@/components/ui";
 
 
 export default async function FinancialEntitiesSection() {
@@ -20,8 +20,7 @@ export default async function FinancialEntitiesSection() {
        ORDER BY f.code`);
   return (
     <>
-      <SectionIntro text="Whose books, bank accounts and statements are kept. Each entity keeps separate books; outstations record into their parish's books unless configured otherwise." />
-      <Card>
+      <Card title="Financial entities">
         <Table head={["Entity", "Type", "Legal owner", "Keeps books for", "Currency", "Accounting basis"]}>
           {rows.map((r, i) => (
             <tr key={i}>

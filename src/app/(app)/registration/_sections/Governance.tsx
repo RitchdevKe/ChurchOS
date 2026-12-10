@@ -1,7 +1,7 @@
 import { requireContext } from "@/lib/auth/session";
 import { withTenant } from "@/lib/db";
 import { can } from "@/lib/rbac/authz";
-import { Badge, Card, NoAccess, SectionIntro, Table, Td, fmtDate } from "@/components/ui";
+import { Badge, Card, NoAccess, Table, Td, fmtDate } from "@/components/ui";
 
 
 export default async function GovernanceSection() {
@@ -19,7 +19,6 @@ export default async function GovernanceSection() {
   }));
   return (
     <>
-      <SectionIntro text="Office holders and councils. Appointments change who holds authority without changing the parish or its books. Holding an office does not grant system permissions on its own: roles are assigned in Settings." />
       <div className="grid gap-5">
         <Card title="Appointments">
           <Table head={["Person", "Office", "Unit", "From", "To", "Reference"]}>

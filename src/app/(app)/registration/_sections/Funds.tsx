@@ -1,8 +1,9 @@
+import { RegistrationForm } from "./RegistrationLayout";
 import { requireContext } from "@/lib/auth/session";
 import { withTenant } from "@/lib/db";
 import { can, entityFilter } from "@/lib/rbac/authz";
 import { ActionForm } from "@/components/ActionForm";
-import { Badge, Card, NoAccess, SectionIntro, Table, Td, inputCls, labelCls } from "@/components/ui";
+import { Badge, Card, NoAccess, Table, Td, inputCls, labelCls } from "@/components/ui";
 import { createFund } from "../actions";
 
 
@@ -22,10 +23,9 @@ export default async function FundsSection() {
   const TONE = { unrestricted: "grey", restricted: "amber", designated: "ocean" } as const;
   return (
     <>
-      <SectionIntro text="Restricted and designated funds keep their purpose (Canon 1267 §3): no general deduction or spending against their purpose. Balances come from Accounting in Phase 2." />
-      <div className="grid gap-5 xl:grid-cols-3">
-        <Card className="xl:col-span-2">
-          <Table head={["Fund", "Entity", "Restriction", "Purpose / permitted uses", "General allocation"]}>
+      <div className={`grid items-start gap-5 ${creatable.length ? "xl:grid-cols-[minmax(0,1fr)_22rem]" : ""}`}>
+        <Card title="Fund register" className="order-last min-w-0 xl:order-first">
+          <Table head={["Fund", "Entity", "Restriction", "Purpose / permitted uses", "General allocation"]} empty="No funds in your scope.">
             {funds.map((f, i) => (
               <tr key={i}>
                 <Td className="font-semibold text-ocean">{f.name}<div className="font-mono text-xs font-normal text-ink/60">{f.code}</div></Td>
@@ -38,7 +38,7 @@ export default async function FundsSection() {
           </Table>
         </Card>
         {creatable.length > 0 && (
-          <Card title="Register a fund">
+          <RegistrationForm title="Register a fund">
             <ActionForm action={createFund} submitLabel="Register fund">
               <div><label className={labelCls} htmlFor="financialEntityId">Financial entity</label>
                 <select id="financialEntityId" name="financialEntityId" className={inputCls}>
@@ -54,7 +54,7 @@ export default async function FundsSection() {
               <div><label className={labelCls} htmlFor="permittedUses">Permitted uses</label><textarea id="permittedUses" name="permittedUses" rows={2} className={inputCls} placeholder="Required for restricted/designated funds" /></div>
               <div><label className={labelCls} htmlFor="donorRestriction">Donor restriction</label><input id="donorRestriction" name="donorRestriction" className={inputCls} /></div>
             </ActionForm>
-          </Card>
+          </RegistrationForm>
         )}
       </div>
     </>

@@ -1,9 +1,10 @@
+import { RegistrationForm } from "./RegistrationLayout";
 import Link from "next/link";
 import { requireContext } from "@/lib/auth/session";
 import { withTenant } from "@/lib/db";
 import { scopeFor } from "@/lib/rbac/authz";
 import { ActionForm } from "@/components/ActionForm";
-import { Badge, Card, Field, NoAccess, SectionIntro, Table, Td } from "@/components/ui";
+import { Badge, Card, Field, NoAccess, Table, Td } from "@/components/ui";
 import { Select } from "../../fleet/_sections/fields";
 import { registerPerson } from "../registry-actions";
 
@@ -43,14 +44,13 @@ export default async function PersonnelSection() {
 
   return (
     <>
-      <SectionIntro text="People registered once and used everywhere: logins, drivers, vehicle custodians, appointments and councils all point at the same record. Only what operations need is kept; religious and family details are not collected." />
-      <div className="grid gap-5 xl:grid-cols-[1fr_22rem]">
-        <Card title={`People (${people.length})`}>
-          <Table head={["Number", "Person", "Registered by", "Used as", "Status"]} empty="No people registered in your units.">
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <Card title={`People (${people.length})`} className="order-last min-w-0 xl:order-first">
+          <Table head={["Person", "Owning unit", "Used as", "Status"]} empty="No people registered in your units.">
             {people.map((x) => (
               <tr key={x.id}>
-                <Td><Link href={`/registration/registry/${x.reg_id}`} className="font-mono text-xs font-bold text-ocean underline">{x.number}</Link></Td>
-                <Td className="font-semibold">{x.name}<div className="text-xs font-normal text-ink/60">{CATEGORY[x.category]}</div></Td>
+                <Td><Link href={`/registration/registry/${x.reg_id}`} className="font-bold text-ocean underline underline-offset-2">{x.name}</Link>
+                  <div className="mt-1 text-xs text-ink/70">{CATEGORY[x.category]} · <span className="font-mono">{x.number}</span></div></Td>
                 <Td className="text-xs">{x.unit}<div className="text-ink/60">Steward: {x.steward ?? "none"}</div></Td>
                 <Td className="text-xs">{x.uses || <span className="text-ink/40">not used yet</span>}</Td>
                 <Td><Badge tone={x.status === "active" ? "mint" : "grey"}>{x.status}</Badge></Td>
@@ -59,7 +59,7 @@ export default async function PersonnelSection() {
           </Table>
         </Card>
         {units.length > 0 && (
-          <Card title="Register a person">
+          <RegistrationForm title="Register a person">
             <ActionForm action={registerPerson} submitLabel="Register" className="space-y-3">
               <Field label="Full name" name="fullName" id="pp-name" required minLength={3} maxLength={120} />
               <div className="grid grid-cols-2 gap-3">
@@ -74,7 +74,7 @@ export default async function PersonnelSection() {
                 <input type="checkbox" name="confirmDuplicate" /> This is a different person with the same name
               </label>
             </ActionForm>
-          </Card>
+          </RegistrationForm>
         )}
       </div>
     </>

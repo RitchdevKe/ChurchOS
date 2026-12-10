@@ -1,7 +1,7 @@
 import { requireContext } from "@/lib/auth/session";
 import { withTenant } from "@/lib/db";
 import { can } from "@/lib/rbac/authz";
-import { Badge, Card, NoAccess, SectionIntro, Table, Td, fmtDateTime } from "@/components/ui";
+import { Badge, Card, NoAccess, Table, Td, fmtDateTime } from "@/components/ui";
 
 
 export default async function UsersSection() {
@@ -15,8 +15,7 @@ export default async function UsersSection() {
         FROM users u LEFT JOIN persons pe ON pe.id = u.person_id ORDER BY u.display_name`);
   return (
     <>
-      <SectionIntro text="Login accounts. A user may be linked to a person record, but people do not need a login. Roles and scopes are managed in Settings > Roles & access." />
-      <Card>
+      <Card title="User accounts">
         <Table head={["User", "Linked person", "Roles", "MFA", "Status", "Last sign-in"]}>
           {rows.map((r, i) => (
             <tr key={i}>

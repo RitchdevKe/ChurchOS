@@ -1,8 +1,9 @@
+import { RegistrationForm } from "./RegistrationLayout";
 import { requireContext } from "@/lib/auth/session";
 import { withTenant } from "@/lib/db";
 import { can, scopeFor } from "@/lib/rbac/authz";
 import { ActionForm } from "@/components/ActionForm";
-import { Badge, Card, NoAccess, SectionIntro, Table, Td, fmtDate, inputCls, labelCls } from "@/components/ui";
+import { Badge, Card, NoAccess, Table, Td, fmtDate, inputCls, labelCls } from "@/components/ui";
 import { createOrgUnit, transferOrgUnit } from "../actions";
 
 
@@ -56,10 +57,9 @@ export default async function OrganisationSection() {
 
   return (
     <>
-      <SectionIntro text="Diocese, deaneries, parishes, outstations and SCCs as they stand today. A transfer closes the old link and opens a new one, so past records stay with the parish responsible at the time." />
 
-      <div className="grid gap-5 xl:grid-cols-3">
-        <Card title="Structure today" className="xl:col-span-2">
+      <div className={`grid items-start gap-5 ${createTargets.length || transferable.length ? "xl:grid-cols-[minmax(0,1fr)_22rem]" : ""}`}>
+        <Card title="Structure today" className="order-2 min-w-0 xl:order-1">
           <Table head={["Unit", "Type", "Code", "Status"]}>
             {rows.map(({ u, depth }) => (
               <tr key={u.id}>
@@ -73,9 +73,9 @@ export default async function OrganisationSection() {
           </Table>
         </Card>
 
-        <div className="space-y-5">
+        {(createTargets.length > 0 || transferable.length > 0) && <div className="order-1 space-y-3 xl:order-2">
           {createTargets.length > 0 && (
-            <Card title="Register a unit">
+            <RegistrationForm title="Register a unit">
               <ActionForm action={createOrgUnit} submitLabel="Register">
                 <div><label className={labelCls} htmlFor="kind">Type</label>
                   <select id="kind" name="kind" className={inputCls} defaultValue="outstation">
@@ -89,11 +89,11 @@ export default async function OrganisationSection() {
                   </select></div>
                 <div><label className={labelCls} htmlFor="validFrom">Effective from</label><input id="validFrom" name="validFrom" type="date" defaultValue={today} required className={inputCls} /></div>
               </ActionForm>
-            </Card>
+            </RegistrationForm>
           )}
 
           {transferable.length > 0 && (
-            <Card title="Transfer a unit">
+            <RegistrationForm title="Transfer a unit">
               <ActionForm action={transferOrgUnit} submitLabel="Record transfer">
                 <div><label className={labelCls} htmlFor="childId">Unit</label>
                   <select id="childId" name="childId" className={inputCls}>
@@ -106,11 +106,11 @@ export default async function OrganisationSection() {
                 <div><label className={labelCls} htmlFor="effective">Effective date</label><input id="effective" name="effective" type="date" defaultValue={today} required className={inputCls} /></div>
                 <div><label className={labelCls} htmlFor="reason">Reason / decree reference</label><textarea id="reason" name="reason" required rows={2} className={inputCls} /></div>
               </ActionForm>
-            </Card>
+            </RegistrationForm>
           )}
-        </div>
+        </div>}
 
-        <Card title="Transfer history" className="xl:col-span-3">
+        <Card title="Transfer history" className="order-3 min-w-0 xl:col-span-full">
           <Table head={["Unit", "Parent", "From", "To", "Reason"]} empty="No transfers recorded yet.">
             {history.map((h, i) => (
               <tr key={i}>
