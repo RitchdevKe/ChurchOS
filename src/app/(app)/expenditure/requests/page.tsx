@@ -50,7 +50,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
           <Table head={["Purpose", "Budget line", "Owner", "Submitted", "Amount", "Status"]} empty="There are no expense requests in your scope.">
             {requests.map((r) => {
               const b = byId.get(r.budget_id)!;
-              return <tr key={r.id}>
+              return <tr key={r.id} id={`request-${r.id}`}>
                 <Td><strong>{r.purpose}</strong></Td>
                 <Td><Link className="underline" href={`?tab=budget-checks#budget-${b.id}`}>{budgetLabel(b)}</Link></Td>
                 <Td>{r.owner}</Td>

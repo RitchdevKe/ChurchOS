@@ -9,14 +9,14 @@ export type WidgetDef = { code: string; label: string; description: string; cate
 
 export const WIDGETS: WidgetDef[] = [
   { code: "kpi-structure", label: "Structure KPI", description: "Parishes, outstations and deaneries in scope", category: "Overview" },
-  { code: "kpi-collections", label: "Collections this month", description: "Month-to-date collections against last month", category: "Finance" },
-  { code: "kpi-remittances", label: "Remittances due", description: "Amounts due to the diocese and overdue parishes", category: "Finance" },
-  { code: "kpi-awaiting", label: "Awaiting action", description: "Items waiting for verification, approval or posting", category: "Workflow" },
-  { code: "chart-collections", label: "Collections vs remitted chart", description: "Monthly collections plotted against remittances", category: "Finance" },
+  { code: "kpi-collections", label: "Collections this month", description: "Verified and posted collection batches this month", category: "Finance" },
+  { code: "kpi-remittances", label: "Posted expenses this month", description: "Net expense debits in posted journals this month", category: "Finance" },
+  { code: "kpi-awaiting", label: "Open expense requests", description: "Requests with funds reserved", category: "Workflow" },
+  { code: "chart-collections", label: "Collections this year", description: "Monthly confirmed and posted collections", category: "Finance" },
   { code: "chart-categories", label: "Collections by category", description: "Share of Sunday, tithe, harvest and other collections", category: "Finance" },
   { code: "submissions", label: "Submission status", description: "This week's submission state per outstation", category: "Workflow" },
   { code: "fund-mix", label: "Fund mix", description: "Unrestricted, designated and restricted funds in scope", category: "Finance" },
-  { code: "priority-actions", label: "Priority actions", description: "Overdue and urgent items for the user", category: "Workflow" },
+  { code: "priority-actions", label: "Workflow queues", description: "Batches to verify or correct and journals awaiting approval", category: "Workflow" },
   { code: "my-roles", label: "Your roles and scope", description: "The user's active roles and where they apply", category: "My account" },
   { code: "my-activity", label: "Your recent activity", description: "The user's last actions from the audit trail", category: "My account" },
 ];
