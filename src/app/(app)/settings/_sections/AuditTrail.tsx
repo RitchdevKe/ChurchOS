@@ -11,27 +11,34 @@ const PAGE = 50;
 const AREAS = [
   { v: "auth.", l: "Sign-in & MFA" }, { v: "settings.", l: "Settings" }, { v: "settings.access", l: "Role assignments" },
   { v: "settings.role", l: "Role permissions" }, { v: "settings.policy", l: "Rules & rates" }, { v: "registration.", l: "Registration" },
+  { v: "finance.", l: "Finance" }, { v: "accounting.", l: "Accounting" }, { v: "expenditure.", l: "Expenditure" }, { v: "welfare.", l: "Welfare" },
 ];
 
-export default async function AuditSection({ filters, page }: { filters: AuditFilters; page: number }) {
+export default async function AuditSection({ filters, page, through }: { filters: AuditFilters; page: number; through: string | null }) {
   const ctx = await requireContext();
   if (!can(ctx.principal, "settings.audit.view")) return <NoAccess />;
   const canExport = can(ctx.principal, "settings.audit.export");
-  const { events, chain, users } = await withTenant({ tenantId: ctx.tenant.id, userId: ctx.user.id }, async (tx) => {
+  const { events, chain, users, anchor } = await withTenant({ tenantId: ctx.tenant.id, userId: ctx.user.id }, async (tx) => {
+    // Keep the result set stable as audit reads and other activities append events.
+    const [latest] = await tx<{ id: string }[]>`SELECT coalesce(max(id), 0)::text AS id FROM audit_events`;
+    const anchor = through ?? latest.id;
     // Viewing the audit trail is itself a sensitive read.
     await audit(tx, { action: "settings.audit.view", entityType: "audit_events", actorUserId: ctx.user.id, details: { filters, page } });
     const [chain] = await tx<{ checked: string; broken_id: string | null }[]>`SELECT * FROM verify_audit_chain()`;
-    const events = await queryAudit(tx, filters, ctx.tenant.timezone, PAGE + 1, (page - 1) * PAGE);
+    const events = await queryAudit(tx, filters, ctx.tenant.timezone, PAGE + 1, (page - 1) * PAGE, anchor);
     const users = await tx<{ id: string; display_name: string }[]>`SELECT id, display_name FROM users ORDER BY display_name`;
-    return { events, chain, users };
+    return { events, chain, users, anchor };
   });
-  const more = events.length > PAGE;
+  const more = page < 10_000 && events.length > PAGE;
   const qs = (p: number) => {
     const u = new URLSearchParams({ tab: "trail", ...Object.fromEntries(Object.entries(filters).filter(([, v]) => v)) as Record<string, string> });
+    u.set("through", anchor);
     if (p > 1) u.set("page", String(p));
     return `?${u}`;
   };
   const exportQs = new URLSearchParams(Object.fromEntries(Object.entries(filters).filter(([, v]) => v)) as Record<string, string>);
+
+  exportQs.set("through", anchor);
 
   return (
     <div className="space-y-5">

@@ -2,7 +2,7 @@ import { requireContext } from "@/lib/auth/session";
 import { withTenant } from "@/lib/db";
 import { can } from "@/lib/rbac/authz";
 import { audit } from "@/lib/audit/log";
-import { queryAudit } from "@/lib/settings/audit-query";
+import { auditFilters, auditSnapshot, queryAudit } from "@/lib/settings/audit-query";
 
 export const dynamic = "force-dynamic";
 
@@ -19,10 +19,10 @@ export async function GET(req: Request) {
   const ctx = await requireContext();
   if (!can(ctx.principal, "settings.audit.export")) return new Response("Forbidden", { status: 403 });
   const sp = new URL(req.url).searchParams;
-  const filters = { action: sp.get("action") ?? undefined, actor: sp.get("actor") ?? undefined, outcome: sp.get("outcome") ?? undefined,
-    from: sp.get("from") ?? undefined, to: sp.get("to") ?? undefined };
+  const filters = auditFilters(Object.fromEntries(["action", "actor", "outcome", "from", "to"].map((key) => [key, sp.get(key)])));
+  const through = auditSnapshot(sp.get("through"));
   const rows = await withTenant({ tenantId: ctx.tenant.id, userId: ctx.user.id }, async (tx) => {
-    const rows = await queryAudit(tx, filters, ctx.tenant.timezone, MAX_ROWS);
+    const rows = await queryAudit(tx, filters, ctx.tenant.timezone, MAX_ROWS, 0, through);
     // Exports are audited (blueprint §9).
     await audit(tx, { action: "settings.audit.export", entityType: "audit_events", actorUserId: ctx.user.id, details: { filters, rows: rows.length } });
     return rows;

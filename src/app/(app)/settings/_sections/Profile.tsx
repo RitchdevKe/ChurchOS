@@ -31,7 +31,7 @@ export default async function ProfileSection() {
 
   return (
     <div className="grid gap-5 xl:grid-cols-[340px_1fr]">
-      <Card title="Diocese at a glance">
+      <Card title="Diocese at a glance" className="order-last xl:order-first">
         <div className="flex flex-col items-center rounded-2xl border-2 border-dashed border-ocean/20 bg-ice/60 p-5 text-center">
           {p?.logo_mime
             // eslint-disable-next-line @next/next/no-img-element

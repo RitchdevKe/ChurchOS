@@ -70,6 +70,7 @@ function paramsFrom(kind: PolicyKind, f: FormData, roleCodes: Set<string>): Thre
         bands.push({ from_minor: from.toString(), to_minor: to?.toString() ?? null, rate_bp: parsePercentToBp(rate) });
       }
       if (bands.length === 0) throw new Error("A banded rate needs at least one band.");
+      if (bands.at(-1)?.to_minor !== null) throw new Error("Leave the upper bound of the last band blank.");
       for (let i = 1; i < bands.length; i++) {
         if (bands[i - 1].to_minor === null || BigInt(bands[i].from_minor) !== BigInt(bands[i - 1].to_minor!)) {
           throw new Error("A band must start where the previous band ends (no gaps or overlaps).");
@@ -90,7 +91,7 @@ export async function draftPolicy(_: ActionResult, form: FormData): Promise<Acti
   const parsed = Common.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check the form." };
   const v = parsed.data;
-  const allowed = v.kind === "approval_threshold" ? THRESHOLD_DOCUMENTS : v.kind === "numbering" ? NUMBERED_DOCUMENTS : null;
+  const allowed = v.kind === "approval_threshold" ? THRESHOLD_DOCUMENTS : v.kind === "numbering" ? NUMBERED_DOCUMENTS : STATUTORY_CODES;
   if (allowed && !allowed.some((x) => x.code === v.code)) return { error: "A document type from the list is required." };
   if (v.kind === "statutory_rate" && !v.sourceReference) {
     return { error: "A statutory rate must cite its source, e.g. the Finance Act section or gazette notice." };

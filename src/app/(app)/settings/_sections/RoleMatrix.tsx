@@ -7,7 +7,7 @@ import { ACTIONS } from "@/lib/rbac/catalogue";
 import { makerCheckerPairs, sodProblem } from "@/lib/settings/guards";
 import { heldRoles, loadRoles } from "@/lib/settings/queries";
 import { ActionForm } from "@/components/ActionForm";
-import { Badge, Card, Field, NoAccess, btnGhost, inputCls, labelCls } from "@/components/ui";
+import { Badge, Card, Field, NoAccess, btnGhost, btnPrimary, inputCls, labelCls } from "@/components/ui";
 import { createRole } from "../access-actions";
 
 const SHORT: Record<string, string> = {
@@ -31,13 +31,15 @@ export default async function RoleMatrixSection({ q }: { q?: string }) {
         <div className="mb-4 flex flex-wrap items-center gap-3">
           <h2 className="text-lg font-black text-ocean">Roles <span className="text-ink/40">({roles.length})</span></h2>
           <Badge tone="mint">Click a cell to manage that action</Badge>
-          <form className="ml-auto flex items-center gap-2" role="search">
+          <form className="flex flex-wrap items-center gap-2 sm:ml-auto" role="search">
             <input type="hidden" name="tab" value="matrix" />
             <label className="relative">
               <span className="sr-only">Search roles</span>
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink/40" />
               <input name="q" defaultValue={q} placeholder="Search role..." className={`${inputCls} w-56 pl-9`} />
             </label>
+            <button type="submit" className={btnPrimary}>Search</button>
+            {term && <Link href="?tab=matrix" className={btnGhost}>Clear</Link>}
           </form>
           <Link href="/registration/people?tab=users" className={btnGhost}><UserPlus className="h-4 w-4" />Add system user</Link>
         </div>
@@ -52,6 +54,7 @@ export default async function RoleMatrixSection({ q }: { q?: string }) {
               </tr>
             </thead>
             <tbody className="divide-y divide-ice-200 bg-white">
+              {!shown.length && <tr><td colSpan={ACTIONS.length + 2} className="p-4 text-ink/65">No roles match your search.</td></tr>}
               {shown.map((r) => {
                 const byAction = Object.fromEntries(ACTIONS.map((a) => [a, r.perms.filter((c) => c.endsWith("." + a)).length]));
                 const mine = held.has(r.id);

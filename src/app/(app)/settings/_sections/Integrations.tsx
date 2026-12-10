@@ -36,8 +36,9 @@ export default async function IntegrationsSection({ category }: { category: "pay
       <div role="note" className="flex items-start gap-3 rounded-2xl border-2 border-ocean/15 bg-white p-4 text-sm text-ink/80">
         <KeyRound className="mt-0.5 h-5 w-5 shrink-0 text-ocean" />
         <p>Passwords, API keys and M-Pesa passkeys are <strong>never stored in Church OS</strong>. Keep them in your secrets manager and enter only
-          the reference (for example <code className="rounded bg-ice px-1 font-mono text-xs">vault://churchos/diocese/mpesa</code>). Live payment
-          processing is built with Finance in Phase 2; until then connections can be prepared and reviewed here.</p>
+          the reference. {category === "tracking"
+            ? "The tracking receiver uses environment variable references."
+            : "Connections can be prepared and reviewed here."}</p>
       </div>
 
       {INTEGRATIONS.filter((d) => d.category === category).map((d) => {
@@ -79,7 +80,7 @@ export default async function IntegrationsSection({ category }: { category: "pay
                     inputMode={f.type === "number" ? "numeric" : undefined} defaultValue={r?.settings?.[f.key] ?? ""} placeholder={f.placeholder} hint={f.hint} />
                 ))}
                 <Field label="Credential reference" name="credentialRef" id={`${d.kind}-cred`} defaultValue={r?.credential_ref ?? ""}
-                  placeholder="vault://..." className="md:col-span-2" hint={`Where the ${d.secretsHint.toLowerCase()} are kept.`} />
+                  placeholder={category === "tracking" ? "env://VEHICLE_TRACKING_KEY" : "vault://…"} className="md:col-span-2" hint={d.secretsHint} />
                 <div>
                   <label className={labelCls} htmlFor={`${d.kind}-owner`}>Accountable owner</label>
                   <select id={`${d.kind}-owner`} name="ownerUserId" defaultValue={r?.owner_user_id ?? ""} className={inputCls}>

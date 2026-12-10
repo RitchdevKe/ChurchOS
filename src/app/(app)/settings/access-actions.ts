@@ -181,7 +181,7 @@ export async function createAssignment(_: ActionResult, form: FormData): Promise
     const [row] = await tx<{ id: string }[]>`
       INSERT INTO role_assignments (tenant_id, user_id, role_id, scope_type, scope_org_unit_id, scope_financial_entity_id,
                                     include_descendants, approval_limit_minor, valid_from, valid_to, reason, granted_by)
-      VALUES (app_tenant_id(), ${v.userId}, ${v.roleId}, ${v.scopeType}, ${unit}, ${fe}, ${v.includeDescendants === "on"},
+      VALUES (app_tenant_id(), ${v.userId}, ${v.roleId}, ${v.scopeType}, ${unit}, ${fe}, ${v.scopeType === "org_unit" && v.includeDescendants === "on"},
               ${limit === null ? null : limit.toString()}, ${from}, ${to}, ${v.reason}, ${ctx.user.id}) RETURNING id`;
     await audit(tx, { action: "settings.access.assign", entityType: "role_assignments", entityId: row.id, actorUserId: ctx.user.id,
       details: { user_id: v.userId, role_id: v.roleId, scope_type: v.scopeType, org_unit_id: unit, financial_entity_id: fe,
@@ -192,15 +192,18 @@ export async function createAssignment(_: ActionResult, form: FormData): Promise
 
 export async function endAssignment(assignmentId: string): Promise<ActionResult> {
   return settingsAction(ADMIN, ["/settings/roles", "/settings/permissions"], async (ctx, tx) => {
-    const [a] = await tx<{ user_id: string; valid_to: Date | null }[]>`SELECT user_id, valid_to FROM role_assignments WHERE id = ${assignmentId}`;
+    const [a] = await tx<{ user_id: string; ended: boolean; scheduled: boolean }[]>`
+      SELECT user_id, (valid_to <= now() OR valid_to = valid_from) IS TRUE AS ended,
+             valid_from > now() AS scheduled
+        FROM role_assignments WHERE id = ${assignmentId} FOR UPDATE`;
     if (!a) throw new UserError("An assignment with that id does not exist.");
     if (a.user_id === ctx.user.id) throw new UserError("You cannot end your own role assignment.");
-    if (a.valid_to && a.valid_to <= new Date()) throw new UserError("An assignment that has already ended cannot be ended again.");
-    await tx`UPDATE role_assignments SET valid_to = greatest(now(), valid_from + interval '1 second') WHERE id = ${assignmentId}`;
+    if (a.ended) throw new UserError("An assignment that has already ended cannot be ended again.");
+    await tx`UPDATE role_assignments SET valid_to = greatest(now(), valid_from) WHERE id = ${assignmentId}`;
     // Delegations of this authority end with it.
     await tx`UPDATE delegations SET revoked_at = now() WHERE role_assignment_id = ${assignmentId} AND revoked_at IS NULL AND valid_to > now()`;
-    await audit(tx, { action: "settings.access.unassign", entityType: "role_assignments", entityId: assignmentId, actorUserId: ctx.user.id });
-    return "Assignment ended. History is kept.";
+    await audit(tx, { action: a.scheduled ? "settings.access.cancel_assignment" : "settings.access.unassign", entityType: "role_assignments", entityId: assignmentId, actorUserId: ctx.user.id });
+    return a.scheduled ? "Scheduled assignment cancelled." : "Assignment ended. History is kept.";
   });
 }
 

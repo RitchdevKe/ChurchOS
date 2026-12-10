@@ -35,6 +35,7 @@ export async function hiddenWidgets(tx: Tx, userId: string): Promise<Set<string>
       UNION
       SELECT ra.role_id FROM delegations d JOIN role_assignments ra ON ra.id = d.role_assignment_id
        WHERE d.delegate_user_id = ${userId} AND d.revoked_at IS NULL AND d.valid_from <= now() AND d.valid_to > now()
+         AND ra.valid_from <= now() AND (ra.valid_to IS NULL OR ra.valid_to > now())
     )
     SELECT w.widget_code FROM role_widgets w JOIN my_roles m ON m.role_id = w.role_id
      WHERE NOT w.visible

@@ -52,7 +52,9 @@ export default async function SecuritySection() {
             </tr>
           ))}
         </Table>
-        <p className="mt-3 text-xs text-ink/60">They will be asked to set up an authenticator app the next time they sign in.</p>
+        {data.pending.length > 0 && <p className="mt-3 text-xs text-ink/60">{data.s.mfa_required_for_privileged
+          ? "These users will be asked to set up an authenticator app the next time they sign in."
+          : "These users will be prompted to enrol once two-step verification is required again."}</p>}
       </Card>
     </div>
   );

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Check, Lock, Search, X } from "lucide-react";
 import { requireContext } from "@/lib/auth/session";
 import { withTenant } from "@/lib/db";
@@ -7,7 +8,7 @@ import { MODULES } from "@/lib/modules";
 import { heldRoles, loadRoles } from "@/lib/settings/queries";
 import { ActionForm } from "@/components/ActionForm";
 import { LiveToggle } from "@/components/LiveToggle";
-import { Badge, Card, Field, NoAccess, btnDanger, btnMint, inputCls, labelCls } from "@/components/ui";
+import { Badge, Card, Field, NoAccess, btnDanger, btnGhost, btnMint, inputCls, labelCls } from "@/components/ui";
 import { bulkRolePermissions, toggleRolePermission, toggleUserPermission, updateRoleDetails } from "../access-actions";
 
 const MODULE_LABEL = Object.fromEntries(MODULES.map((m) => [m.permPrefix, m.label]));
@@ -87,6 +88,7 @@ export default async function PermissionsSection({ role, user, module, action, q
             <input name="q" defaultValue={q} placeholder="Permission..." className={`${inputCls} w-48 pl-9`} />
           </label>
           <button type="submit" className="rounded-lg bg-ocean px-4 py-2 text-sm font-bold text-white hover:bg-ocean-700">Apply</button>
+          {(person || module || action || term) && <Link href={`/settings/permissions?role=${current.id}`} className={btnGhost}>Clear filters</Link>}
         </form>
       </Card>
 

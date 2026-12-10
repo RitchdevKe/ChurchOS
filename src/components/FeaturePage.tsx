@@ -13,11 +13,12 @@ export const PHASES: Record<number, string> = {
  * section. Features without a section yet show their planned phase.
  */
 export function FeaturePage({
-  moduleSlug, subSlug, tab, sections, keep, navigationInSection,
+  moduleSlug, subSlug, tab, sections, keep, navigationInSection, compact = false,
 }: {
   moduleSlug: string;
   subSlug: string;
   tab?: string;
+  compact?: boolean;
   sections?: Record<string, (navigation?: React.ReactNode) => React.ReactNode>;
   /** Features that place the tab navigation in their own content. */
   navigationInSection?: string | string[];
@@ -51,7 +52,15 @@ export function FeaturePage({
 
   return (
     <>
-      {sectionPlacesNavigation ? <h1 className="sr-only">{active.label}</h1> : (
+      {sectionPlacesNavigation ? <h1 className="sr-only">{active.label}</h1> : compact ? (
+        <>
+          <header className="mb-4">
+            <p className="text-xs font-extrabold uppercase tracking-wider text-ocean/75">{m.label}</p>
+            <h1 className="mt-1 text-2xl font-black text-ocean">{s.label}</h1>
+          </header>
+          {navigation}
+        </>
+      ) : (
         <>
           <header className="relative mb-5 overflow-hidden rounded-2xl border-2 border-ocean bg-gradient-to-br from-ocean-900 via-ocean to-ocean-700 px-6 py-5 text-white shadow-md shadow-ocean/20">
             <span aria-hidden className="pointer-events-none absolute -right-10 -top-16 h-48 w-48 rounded-full bg-mint/15 blur-2xl" />

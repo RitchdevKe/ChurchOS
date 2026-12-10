@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { withTenant } from "@/lib/db";
 import { audit } from "@/lib/audit/log";
+import { TRACKING_CREDENTIAL_REF } from "@/lib/integrations";
 
 export const dynamic = "force-dynamic";
 
@@ -39,7 +40,7 @@ const sha = (s: string) => createHash("sha256").update(s).digest();
 
 function resolveSecret(ref: string | null): string | null | "unsupported" {
   if (!ref) return null;
-  const m = /^env:\/\/([A-Z0-9_]{3,64})$/.exec(ref);
+  const m = TRACKING_CREDENTIAL_REF.exec(ref);
   if (!m) return "unsupported";
   return process.env[m[1]] || null;
 }

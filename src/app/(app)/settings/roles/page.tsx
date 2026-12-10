@@ -6,11 +6,11 @@ import Security from "../_sections/Security";
 
 export const metadata = { title: "Roles · Settings" };
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ tab?: string; q?: string; show?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ tab?: string; q?: string | string[]; show?: string }> }) {
   const { tab, q, show } = await searchParams;
   return (
-    <FeaturePage moduleSlug="settings" subSlug="roles" tab={tab} sections={{
-      matrix: () => <RoleMatrix q={q} />,
+    <FeaturePage compact moduleSlug="settings" subSlug="roles" tab={tab} sections={{
+      matrix: () => <RoleMatrix q={Array.isArray(q) ? q[0] : q} />,
       assignments: () => <Assignments show={show} />,
       delegations: () => <Delegations />,
       security: () => <Security />,

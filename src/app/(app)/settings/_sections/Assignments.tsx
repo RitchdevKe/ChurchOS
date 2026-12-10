@@ -8,7 +8,7 @@ import { createAssignment, endAssignment } from "../access-actions";
 
 type Row = {
   id: string; user_id: string; user_name: string; role: string; scope_type: string; unit: string | null; fe: string | null;
-  include_descendants: boolean; approval_limit_minor: string | null; valid_from: Date; valid_to: Date | null; reason: string; active: boolean;
+  include_descendants: boolean; approval_limit_minor: string | null; valid_from: Date; valid_to: Date | null; reason: string; active: boolean; scheduled: boolean; cancelled: boolean;
 };
 
 export default async function AssignmentsSection({ show }: { show?: string }) {
@@ -20,10 +20,12 @@ export default async function AssignmentsSection({ show }: { show?: string }) {
     rows: await tx<Row[]>`
       SELECT ra.id, ra.user_id, u.display_name AS user_name, r.name AS role, ra.scope_type, ou.name AS unit, f.name AS fe,
              ra.include_descendants, ra.approval_limit_minor::text AS approval_limit_minor, ra.valid_from, ra.valid_to, ra.reason,
-             (ra.valid_from <= now() AND (ra.valid_to IS NULL OR ra.valid_to > now())) AS active
+             (ra.valid_from <= now() AND (ra.valid_to IS NULL OR ra.valid_to > now())) AS active,
+             (ra.valid_from > now() AND ra.valid_to IS DISTINCT FROM ra.valid_from) AS scheduled,
+             (ra.valid_to = ra.valid_from) IS TRUE AS cancelled
         FROM role_assignments ra JOIN users u ON u.id = ra.user_id JOIN roles r ON r.id = ra.role_id
         LEFT JOIN org_units ou ON ou.id = ra.scope_org_unit_id LEFT JOIN financial_entities f ON f.id = ra.scope_financial_entity_id
-       WHERE ${all} OR ra.valid_to IS NULL OR ra.valid_to > now()
+       WHERE ${all} OR (ra.valid_to IS DISTINCT FROM ra.valid_from AND (ra.valid_to IS NULL OR ra.valid_to > now()))
        ORDER BY u.display_name, r.name`,
     users: await tx<{ id: string; display_name: string; email: string }[]>`
       SELECT id, display_name, email FROM users WHERE status IN ('active','invited') ORDER BY display_name`,
@@ -46,12 +48,12 @@ export default async function AssignmentsSection({ show }: { show?: string }) {
                 : <Badge>{a.unit ?? a.fe}{a.scope_type === "org_unit" && a.include_descendants ? " + below" : ""}</Badge>}</Td>
               <Td className="whitespace-nowrap tabular-nums">{minorToMoney(a.approval_limit_minor, ctx.tenant.baseCurrency)}</Td>
               <Td className="whitespace-nowrap">{fmtDate(a.valid_from, ctx.tenant.timezone)}</Td>
-              <Td className="whitespace-nowrap">{a.valid_to ? fmtDate(a.valid_to, ctx.tenant.timezone) : <Badge tone="mint">open</Badge>}</Td>
+              <Td className="whitespace-nowrap">{a.cancelled ? <Badge tone="grey">Cancelled</Badge> : a.valid_to ? fmtDate(a.valid_to, ctx.tenant.timezone) : <Badge tone="mint">open</Badge>}</Td>
               <Td className="max-w-[220px] text-xs text-ink/70">{a.reason}</Td>
               <Td className="text-right">
-                {admin && a.user_id !== ctx.user.id && (a.valid_to === null || a.valid_to > new Date()) && (
-                  <ActionForm action={endAssignment.bind(null, a.id)} submitLabel="End" submitClassName={btnDanger}
-                    confirm={`End ${a.user_name}'s ${a.role} assignment now? Any delegations of it end too.`} />
+                {admin && a.user_id !== ctx.user.id && (a.active || a.scheduled) && (
+                  <ActionForm action={endAssignment.bind(null, a.id)} submitLabel={a.scheduled ? "Cancel scheduled" : "End"} submitClassName={btnDanger}
+                    confirm={a.scheduled ? `Cancel the scheduled ${a.role} assignment for ${a.user_name}?` : `End the ${a.role} assignment for ${a.user_name} now? Its delegations will end too.`} />
                 )}
               </Td>
             </tr>

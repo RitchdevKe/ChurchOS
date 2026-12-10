@@ -4,7 +4,7 @@ import { z } from "zod";
 import { settingsAction } from "@/lib/settings/run";
 import { UserError } from "@/lib/actions-util";
 import { audit } from "@/lib/audit/log";
-import { INTEGRATIONS } from "@/lib/integrations";
+import { INTEGRATIONS, TRACKING_CREDENTIAL_REF } from "@/lib/integrations";
 import type { ActionResult } from "@/components/ActionForm";
 
 const Base = z.object({
@@ -45,6 +45,10 @@ export async function saveIntegration(_: ActionResult, form: FormData): Promise<
   if ((v.status === "active" || v.status === "configured") && (!v.credentialRef || !owner)) {
     return { error: "An integration needs a credential reference and an accountable owner before it can be configured or active." };
   }
+  if (v.kind === "vehicle_tracking" && (v.status === "active" || v.status === "configured")
+    && !TRACKING_CREDENTIAL_REF.test(v.credentialRef)) {
+    return { error: "Vehicle tracking requires an environment variable reference such as env://VEHICLE_TRACKING_KEY." };
+  }
   return settingsAction("settings.integration.configure", "/settings/integrations", async (ctx, tx) => {
     const [before] = await tx`SELECT status, environment, owner_user_id, credential_ref, settings, retry_max, retry_backoff_seconds
                                 FROM integrations WHERE kind = ${v.kind}`;
@@ -53,15 +57,16 @@ export async function saveIntegration(_: ActionResult, form: FormData): Promise<
       // Going live in production is a deliberate two-step: configure it first, then activate.
       throw new UserError("A new production connection must first be saved as Configured, then activated in a second step.");
     }
-    await tx`
+    const [saved] = await tx<{ id: string }[]>`
       INSERT INTO integrations (tenant_id, kind, status, environment, owner_user_id, credential_ref, settings, retry_max, retry_backoff_seconds, updated_by)
       VALUES (app_tenant_id(), ${v.kind}, ${v.status}, ${v.environment}, ${owner}, ${v.credentialRef || null}, ${tx.json(settings)},
               ${v.retryMax}, ${v.retryBackoff}, ${ctx.user.id})
       ON CONFLICT (tenant_id, kind) DO UPDATE SET status = EXCLUDED.status, environment = EXCLUDED.environment,
         owner_user_id = EXCLUDED.owner_user_id, credential_ref = EXCLUDED.credential_ref, settings = EXCLUDED.settings,
-        retry_max = EXCLUDED.retry_max, retry_backoff_seconds = EXCLUDED.retry_backoff_seconds, updated_at = now(), updated_by = EXCLUDED.updated_by`;
-    await audit(tx, { action: "settings.integration.configure", entityType: "integrations", entityId: v.kind, actorUserId: ctx.user.id,
-      details: { before: before ?? null, after: { status: v.status, environment: v.environment, owner_user_id: owner, credential_ref: v.credentialRef || null, settings } } });
+        retry_max = EXCLUDED.retry_max, retry_backoff_seconds = EXCLUDED.retry_backoff_seconds, updated_at = now(), updated_by = EXCLUDED.updated_by
+      RETURNING id`;
+    await audit(tx, { action: "settings.integration.configure", entityType: "integrations", entityId: saved.id, actorUserId: ctx.user.id,
+      details: { kind: v.kind, before: before ?? null, after: { status: v.status, environment: v.environment, owner_user_id: owner, credential_ref: v.credentialRef || null, settings } } });
     return `${def.label} saved.`;
   });
 }

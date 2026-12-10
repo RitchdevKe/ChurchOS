@@ -42,6 +42,9 @@ export default async function RulesSection({ tab }: { tab: string }) {
   return (
     <div className="space-y-5">
       <p className="max-w-3xl text-sm text-ink/70">{cfg.intro}</p>
+      <p className="text-sm text-ink/70">{cfg.kind === "numbering"
+        ? "Journals use the approved prefix and sequence length. Journal sequences restart each calendar year in each set of books, without a unit code."
+        : "Approved versions are available for reference. Workflow approvals and payroll calculations use their own configuration."}</p>
 
       <div className="grid gap-4 sm:grid-cols-3">
         <Tile icon={<CheckCircle2 className="h-5 w-5" />} label="In force today" value={inForce.length} />
@@ -70,7 +73,7 @@ export default async function RulesSection({ tab }: { tab: string }) {
                         <ActionForm action={decidePolicy.bind(null, r.id, "approve")} submitLabel="Approve" submitClassName={btnMint}
                           confirm={`Approve ${r.name} v${r.version}, effective ${r.valid_from}?`} />
                         <ActionForm action={decidePolicy.bind(null, r.id, "reject")} submitLabel="Reject" submitClassName={btnDanger} className="flex items-center gap-2">
-                          <input name="note" placeholder="Reason (optional)" className={`${inputCls} h-8 w-44 py-1 text-xs`} />
+                          <input name="note" aria-label="Reason for rejection" placeholder="Reason (optional)" className={`${inputCls} h-8 w-44 py-1 text-xs`} />
                         </ActionForm>
                       </>
                     )}
@@ -200,12 +203,12 @@ function DraftFields({ kind, roles, cur }: { kind: PolicyKind; roles: { code: st
             {[0, 1, 2, 3, 4].map((i) => (
               <div key={i} className="grid items-center gap-2 sm:grid-cols-[auto_1fr_1.4fr_auto]">
                 <span className="text-xs font-bold text-ink/50">Band {i + 1}</span>
-                <input name={`band${i}_upto`} placeholder={`Up to (${cur}), blank = no limit`} inputMode="decimal" className={inputCls} />
-                <select name={`band${i}_role`} className={inputCls} defaultValue="">
+                <input name={`band${i}_upto`} aria-label={`Band ${i + 1} - Upper limit`} placeholder={`Up to (${cur}), blank = no limit`} inputMode="decimal" className={inputCls} />
+                <select name={`band${i}_role`} aria-label={`Band ${i + 1} - Approver role`} className={inputCls} defaultValue="">
                   <option value="">{i === 0 ? "Approver role..." : "(unused)"}</option>
                   {roles.map((r) => <option key={r.code} value={r.code}>{r.name}</option>)}
                 </select>
-                <select name={`band${i}_approvals`} className={inputCls} defaultValue="1">
+                <select name={`band${i}_approvals`} aria-label={`Band ${i + 1} - Approvals required`} className={inputCls} defaultValue="1">
                   <option value="1">1 approver</option><option value="2">2 approvers</option>
                 </select>
               </div>
@@ -234,9 +237,9 @@ function DraftFields({ kind, roles, cur }: { kind: PolicyKind; roles: { code: st
             {[0, 1, 2, 3, 4, 5].map((i) => (
               <div key={i} className="grid items-center gap-2 sm:grid-cols-[auto_1fr_1fr_1fr]">
                 <span className="text-xs font-bold text-ink/50">Band {i + 1}</span>
-                <input name={`sband${i}_from`} placeholder={`From (${cur})`} inputMode="decimal" className={inputCls} />
-                <input name={`sband${i}_to`} placeholder={`To (${cur}), blank = above`} inputMode="decimal" className={inputCls} />
-                <input name={`sband${i}_rate`} placeholder="Rate %" inputMode="decimal" className={inputCls} />
+                <input name={`sband${i}_from`} aria-label={`Band ${i + 1} - Lower bound`} placeholder={`From (${cur})`} inputMode="decimal" className={inputCls} />
+                <input name={`sband${i}_to`} aria-label={`Band ${i + 1} - Upper bound`} placeholder={`To (${cur}), blank = above`} inputMode="decimal" className={inputCls} />
+                <input name={`sband${i}_rate`} aria-label={`Band ${i + 1} - Rate (%)`} placeholder="Rate %" inputMode="decimal" className={inputCls} />
               </div>
             ))}
           </div>

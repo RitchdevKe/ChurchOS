@@ -34,7 +34,8 @@ export default async function BrandingSection() {
         {editable && (
           <div className="mt-4 space-y-3">
             <ActionForm action={uploadLogo} submitLabel="Upload logo" className="flex flex-wrap items-end gap-3">
-              <input type="file" name="logo" accept="image/png,image/jpeg,image/webp" required className={`${inputCls} max-w-xs file:mr-3 file:rounded-md file:border-0 file:bg-ocean file:px-3 file:py-1 file:text-xs file:font-bold file:text-white`} />
+              <label className="sr-only" htmlFor="diocese-logo">Choose a diocese logo</label>
+              <input id="diocese-logo" type="file" name="logo" accept="image/png,image/jpeg,image/webp" required className={`${inputCls} max-w-xs file:mr-3 file:rounded-md file:border-0 file:bg-ocean file:px-3 file:py-1 file:text-xs file:font-bold file:text-white`} />
             </ActionForm>
             {logoSrc && (
               <ActionForm action={removeLogo} submitLabel="Remove custom logo" submitClassName={btnDanger}

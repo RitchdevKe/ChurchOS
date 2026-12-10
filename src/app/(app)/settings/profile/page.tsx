@@ -8,7 +8,7 @@ export const metadata = { title: "Profile · Settings" };
 export default async function Page({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const { tab } = await searchParams;
   return (
-    <FeaturePage moduleSlug="settings" subSlug="profile" tab={tab} sections={{
+    <FeaturePage compact moduleSlug="settings" subSlug="profile" tab={tab} sections={{
       profile: () => <Profile />,
       branding: () => <Branding />,
       locale: () => <Locale />,

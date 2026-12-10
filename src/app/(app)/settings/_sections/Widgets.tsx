@@ -59,11 +59,11 @@ export default async function WidgetsSection({ role, category, q }: { role?: str
           <Badge tone="mint">{visibleCount} / {rows.length} visible</Badge>
           {admin && rows.length > 0 && (
             <div className="ml-auto flex gap-2">
-              <ActionForm action={bulkRoleWidgets} submitLabel="Show all" submitClassName={btnMint}>
+              <ActionForm action={bulkRoleWidgets} submitLabel="Show listed" submitClassName={btnMint}>
                 <input type="hidden" name="roleId" value={current.id} /><input type="hidden" name="value" value="show" />
                 {rows.map((w) => <input key={w.code} type="hidden" name="codes" value={w.code} />)}
               </ActionForm>
-              <ActionForm action={bulkRoleWidgets} submitLabel="Hide all" submitClassName={btnDanger}>
+              <ActionForm action={bulkRoleWidgets} submitLabel="Hide listed" submitClassName={btnDanger}>
                 <input type="hidden" name="roleId" value={current.id} /><input type="hidden" name="value" value="hide" />
                 {rows.map((w) => <input key={w.code} type="hidden" name="codes" value={w.code} />)}
               </ActionForm>
@@ -81,6 +81,7 @@ export default async function WidgetsSection({ role, category, q }: { role?: str
               </tr>
             </thead>
             <tbody className="divide-y divide-ice-200 bg-white">
+              {!rows.length && <tr><td colSpan={4} className="p-4 text-ink/65">No widgets match your filters.</td></tr>}
               {rows.map((w) => {
                 const on = !hidden.has(w.code);
                 return (

@@ -11,6 +11,8 @@ export type IntegrationDef = {
   label: string; category: "payments" | "messaging" | "tracking"; description: string; fields: FieldDef[]; secretsHint: string;
 };
 
+export const TRACKING_CREDENTIAL_REF = /^env:\/\/([A-Z0-9_]{3,64})$/;
+
 export const INTEGRATIONS: IntegrationDef[] = [
   {
     kind: "mpesa", label: "M-Pesa (Daraja)", category: "payments",
