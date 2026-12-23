@@ -26,11 +26,14 @@ async function ensureDatabase(adminUrl: string, appPassword: string, reset: bool
     const rows = await sql`SELECT 1 FROM pg_database WHERE datname = ${dbName}`;
     if (rows.length === 0) await sql.unsafe(`CREATE DATABASE ${dbName}`);
     // Restricted application role: not superuser, no BYPASSRLS, not table owner.
-    const role = await sql`SELECT 1 FROM pg_roles WHERE rolname = ${APP_ROLE}`;
+    const role = await sql`SELECT rolsuper OR rolbypassrls AS unsafe FROM pg_roles WHERE rolname = ${APP_ROLE}`;
     if (role.length === 0) {
       await sql.unsafe(`CREATE ROLE ${APP_ROLE} LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE PASSWORD ${quoteLiteral(appPassword)}`);
     } else {
-      await sql.unsafe(`ALTER ROLE ${APP_ROLE} LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD ${quoteLiteral(appPassword)}`);
+      // Hosted servers (Supabase) give no superuser, and only one may even restate these attributes,
+      // so they are changed only when wrong. That fails, rightly, if we lack the right to fix it.
+      if (role[0].unsafe) await sql.unsafe(`ALTER ROLE ${APP_ROLE} NOSUPERUSER NOBYPASSRLS`);
+      await sql.unsafe(`ALTER ROLE ${APP_ROLE} LOGIN PASSWORD ${quoteLiteral(appPassword)}`);
     }
     if (reset) {
       const target = postgres(adminUrl, { max: 1, onnotice: () => {} });
