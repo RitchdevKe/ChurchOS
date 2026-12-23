@@ -9,16 +9,27 @@ function quoteLiteral(s: string) {
   return "'" + s.replace(/'/g, "''") + "'";
 }
 
-/** Create the target database if it does not exist (connects to `postgres`). */
-async function ensureDatabase(adminUrl: string) {
+/**
+ * Create the target database and the app role if they do not exist (connects to `postgres`).
+ * Both belong to the whole server, so a lock keeps parallel runs (test shards) from colliding.
+ */
+async function ensureDatabase(adminUrl: string, appPassword: string) {
   const url = new URL(adminUrl);
   const dbName = decodeURIComponent(url.pathname.replace(/^\//, ""));
   if (!/^[a-z0-9_]+$/.test(dbName)) throw new Error(`Unsafe database name: ${dbName}`);
   url.pathname = "/postgres";
   const sql = postgres(url.toString(), { max: 1, onnotice: () => {} });
   try {
+    await sql`SELECT pg_advisory_lock(7204501)`; // released when this connection ends
     const rows = await sql`SELECT 1 FROM pg_database WHERE datname = ${dbName}`;
     if (rows.length === 0) await sql.unsafe(`CREATE DATABASE ${dbName}`);
+    // Restricted application role: not superuser, no BYPASSRLS, not table owner.
+    const role = await sql`SELECT 1 FROM pg_roles WHERE rolname = ${APP_ROLE}`;
+    if (role.length === 0) {
+      await sql.unsafe(`CREATE ROLE ${APP_ROLE} LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE PASSWORD ${quoteLiteral(appPassword)}`);
+    } else {
+      await sql.unsafe(`ALTER ROLE ${APP_ROLE} LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD ${quoteLiteral(appPassword)}`);
+    }
   } finally {
     await sql.end();
   }
@@ -29,17 +40,9 @@ export async function migrate(opts: { adminUrl: string; appPassword: string; res
   if (!opts.appPassword || opts.appPassword.length < 12) {
     throw new Error("APP_DB_PASSWORD must be set and at least 12 characters");
   }
-  await ensureDatabase(opts.adminUrl);
+  await ensureDatabase(opts.adminUrl, opts.appPassword);
   const sql = postgres(opts.adminUrl, { max: 1, onnotice: () => {} });
   try {
-    // Restricted application role: not superuser, no BYPASSRLS, not table owner.
-    const role = await sql`SELECT 1 FROM pg_roles WHERE rolname = ${APP_ROLE}`;
-    if (role.length === 0) {
-      await sql.unsafe(`CREATE ROLE ${APP_ROLE} LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE PASSWORD ${quoteLiteral(opts.appPassword)}`);
-    } else {
-      await sql.unsafe(`ALTER ROLE ${APP_ROLE} LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD ${quoteLiteral(opts.appPassword)}`);
-    }
-
     if (opts.reset) {
       log("Resetting schema public ...");
       await sql.unsafe(`DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;`);

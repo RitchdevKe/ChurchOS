@@ -12,6 +12,7 @@ type Sql = postgres.Sql;
  */
 export async function seedCollections(t: Sql, s: {
   T1: string; u1: Record<string, string>; fes: Record<string, string>; r1: Record<string, string>; users1: Record<string, string>;
+  categoryOwner: string;
   user: (tenantId: string, email: string, name: string, personId?: string | null) => Promise<string>;
   person: (tenantId: string, name: string, category: string, title?: string | null) => Promise<string>;
   assign: (tenantId: string, userId: string, roleId: string, scope: { tenant: true } | { unit: string; descendants?: boolean }) => Promise<string>;
@@ -28,8 +29,8 @@ export async function seedCollections(t: Sql, s: {
   ];
   const cat: Record<string, { id: string; name: string; fund: string | null }> = {};
   for (const [code, name, kind, fund, sort] of cats) {
-    const [r] = await t<{ id: string }[]>`INSERT INTO collection_categories (tenant_id, code, name, kind, fund_code, sort_order)
-      VALUES (${T1}, ${code}, ${name}, ${kind}, ${fund}, ${sort}) RETURNING id`;
+    const [r] = await t<{ id: string }[]>`INSERT INTO collection_categories (tenant_id, code, name, kind, fund_code, sort_order, created_by)
+      VALUES (${T1}, ${code}, ${name}, ${kind}, ${fund}, ${sort}, ${s.categoryOwner}) RETURNING id`;
     cat[code] = { id: r.id, name, fund };
   }
 

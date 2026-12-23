@@ -14,6 +14,7 @@
     "db:seed": "tsx scripts/seed.ts",
     "db:reset": "tsx scripts/migrate.ts --reset && tsx scripts/seed.ts",
     "test": "vitest run",
+    "test:parallel": "tsx scripts/test-parallel.ts",
     "test:watch": "vitest",
     "db:seed:fleet": "tsx scripts/seed-fleet.ts",
     "db:seed:assets": "tsx scripts/seed-assets.ts",
@@ -23,7 +24,8 @@
     "db:seed:custody": "tsx scripts/seed-custody.ts",
     "db:seed:welfare": "tsx scripts/seed-welfare.ts",
     "db:seed:associations": "tsx scripts/seed-associations.ts",
-    "db:seed:posting": "tsx scripts/seed-posting.ts"
+    "db:seed:posting": "tsx scripts/seed-posting.ts",
+    "diocese:create": "tsx scripts/create-diocese.ts"
   },
   "engines": {
     "node": ">=20"

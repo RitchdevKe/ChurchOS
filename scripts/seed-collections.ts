@@ -47,7 +47,7 @@ async function main() {
       };
 
       await seedCollections(t, {
-        T1, u1, fes, r1, users1,
+        T1, u1, fes, r1, users1, categoryOwner: byEmail("dfa@mwangaza.demo"),
         user: async (tenantId, email, name, personId = null) => {
           const [u] = await t<{ id: string }[]>`INSERT INTO users (tenant_id, person_id, email, display_name, password_hash, status)
             VALUES (${tenantId}, ${personId}, ${email}, ${name}, ${pwHash}, 'active') RETURNING id`;

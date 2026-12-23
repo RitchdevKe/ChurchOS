@@ -5,6 +5,7 @@ import { can, scopeFor } from "@/lib/rbac/authz";
 import { ActionForm } from "@/components/ActionForm";
 import { Badge, Card, NoAccess, Table, Td, fmtDate, inputCls, labelCls } from "@/components/ui";
 import { createOrgUnit, transferOrgUnit } from "../actions";
+import { dateIn } from "@/lib/fleet/ops";
 
 
 type Unit = { id: string; kind: string; name: string; code: string; status: string; parent_id: string | null };
@@ -53,13 +54,13 @@ export default async function OrganisationSection() {
 
   const createTargets = units.filter((u) => u.kind !== "scc" && can(p, "registration.org_unit.create", { orgUnitId: u.id }));
   const transferable = units.filter((u) => u.kind !== "diocese" && can(p, "registration.org_transfer.approve", { orgUnitId: u.id }));
-  const today = new Date().toISOString().slice(0, 10);
+  const today = dateIn(new Date(), ctx.tenant.timezone); // the diocese's date, not UTC
 
   return (
     <>
 
-      <div className={`grid items-start gap-5 ${createTargets.length || transferable.length ? "xl:grid-cols-[minmax(0,1fr)_22rem]" : ""}`}>
-        <Card title="Structure today" className="order-2 min-w-0 xl:order-1">
+      <div className="grid gap-5 xl:grid-cols-3">
+        <Card title="Structure today" className="xl:col-span-2">
           <Table head={["Unit", "Type", "Code", "Status"]}>
             {rows.map(({ u, depth }) => (
               <tr key={u.id}>
@@ -73,7 +74,7 @@ export default async function OrganisationSection() {
           </Table>
         </Card>
 
-        {(createTargets.length > 0 || transferable.length > 0) && <div className="order-1 space-y-3 xl:order-2">
+        <div className="space-y-5">
           {createTargets.length > 0 && (
             <RegistrationForm title="Register a unit">
               <ActionForm action={createOrgUnit} submitLabel="Register">
@@ -108,9 +109,9 @@ export default async function OrganisationSection() {
               </ActionForm>
             </RegistrationForm>
           )}
-        </div>}
+        </div>
 
-        <Card title="Transfer history" className="order-3 min-w-0 xl:col-span-full">
+        <Card title="Transfer history" className="xl:col-span-3">
           <Table head={["Unit", "Parent", "From", "To", "Reason"]} empty="No transfers recorded yet.">
             {history.map((h, i) => (
               <tr key={i}>

@@ -3,7 +3,8 @@
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { btnPrimary } from "@/components/ui";
 
-export type ActionResult = { error?: string; ok?: string } | undefined;
+/** `link`: a value shown once for copying (for example an invitation link that is never stored). */
+export type ActionResult = { error?: string; ok?: string; link?: string } | undefined;
 
 export function ActionForm({
   action, submitLabel, children, className, submitClassName, resetOnSuccess = true, footer, confirm, readOnly = false,
@@ -42,10 +43,23 @@ export function ActionForm({
       {children}
       {state?.error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-red-800 sm:col-span-full">{state.error}</p>}
       {state?.ok && <p role="status" className="rounded-lg bg-mint/20 px-3 py-2 text-sm font-semibold text-ocean-900 sm:col-span-full">{state.ok}</p>}
+      {state?.link && <CopyLink value={state.link} />}
       {!readOnly && <div className="flex flex-wrap items-center gap-2 sm:col-span-full">
         <button type="submit" disabled={!ready || pending} className={submitClassName ?? btnPrimary}>{pending ? "Saving..." : submitLabel}</button>
         {footer}
       </div>}
     </form>
+  );
+}
+
+function CopyLink({ value }: { value: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="flex gap-2 sm:col-span-full">
+      <input readOnly value={value} aria-label="Link to copy" onFocus={(e) => e.currentTarget.select()}
+        className="min-w-0 flex-1 rounded-lg border border-ocean/20 bg-white px-3 py-2 font-mono text-xs text-ink" />
+      <button type="button" className="rounded-lg bg-ocean px-3 py-2 text-xs font-bold text-white"
+        onClick={() => navigator.clipboard.writeText(value).then(() => setCopied(true))}>{copied ? "Copied" : "Copy"}</button>
+    </div>
   );
 }

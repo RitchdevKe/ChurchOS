@@ -1,4 +1,9 @@
 import type postgres from "postgres";
+import { fiscalYearPeriods } from "../../src/lib/accounting/journal";
+import { mappingsFor, postSourceJournal } from "../../src/lib/accounting/post-source";
+import { periodFor } from "../../src/lib/accounting/queries";
+import { welfareJournal } from "../../src/lib/accounting/source-posting";
+import { CATEGORY_LABEL } from "../../src/lib/welfare/catalog";
 
 type Sql = postgres.Sql;
 
@@ -14,13 +19,16 @@ type Sql = postgres.Sql;
 export async function seedWelfare(t: Sql, s: {
   T1: string; dio: string; users1: Record<string, string>; welfareRoleId: string;
   user: (tenantId: string, email: string, name: string, personId?: string | null) => Promise<string>;
+  allowNewPeriods?: boolean;
 }) {
   const { T1, dio, users1 } = s;
   const day = (n: number) => new Date(Date.now() + n * 86400_000 + 3 * 3600_000).toISOString().slice(0, 10);
   const year = day(0).slice(0, 4);
   const [{ code: dioCode }] = await t<{ code: string }[]>`SELECT code FROM org_units WHERE id = ${dio}`;
-  const [curia] = await t<{ id: string }[]>`SELECT financial_entity_id AS id FROM org_unit_financial_entities
-    WHERE tenant_id = ${T1} AND org_unit_id = ${dio} AND valid_to IS NULL LIMIT 1`;
+  const [curia] = await t<{ id: string; name: string }[]>`
+    SELECT f.id, f.name FROM org_unit_financial_entities m
+    JOIN financial_entities f ON f.tenant_id = m.tenant_id AND f.id = m.financial_entity_id
+    WHERE m.tenant_id = ${T1} AND m.org_unit_id = ${dio} AND m.valid_to IS NULL LIMIT 1`;
   if (!curia) return;
 
   const person = async (name: string, category: string, title: string | null) => {
@@ -36,6 +44,8 @@ export async function seedWelfare(t: Sql, s: {
   await t`INSERT INTO role_assignments (tenant_id, user_id, role_id, scope_type, reason)
           VALUES (${T1}, ${users1.welfare}, ${s.welfareRoleId}, 'tenant', 'Demo: Clergy Welfare Officer')`;
   const w = users1.welfare, dfa = users1.dfa, acc = users1.accountant, bishop = users1.bishop;
+  const tx = t as unknown as postgres.TransactionSql;
+  const welfareMappings = await mappingsFor(tx, curia.id, "welfare");
 
   const pFrancis = await person("Francis Kamau", "clergy", "Fr.");
   const pStephen = await person("Stephen Muriuki", "clergy", "Fr.");
@@ -144,9 +154,31 @@ export async function seedWelfare(t: Sql, s: {
       await ev("requested", "approved", approver, o.note ?? null);
     }
     if (o.to === "paid") {
-      await t`UPDATE welfare_expenses SET status = 'paid', paid_by_user = ${acc}, paid_at = ${o.on}::date + interval '2 days', payment_method = ${o.method ?? "bank_transfer"},
-                 payment_ref = ${o.ref ?? `FT${String(seq).padStart(6, "0")}`} WHERE id = ${e.id}`;
+      const method = o.method ?? "bank_transfer";
+      const paymentRef = o.ref ?? `FT${String(seq).padStart(6, "0")}`;
+      const [payment] = await t<{ date: string; amount: string }[]>`
+        UPDATE welfare_expenses SET status = 'paid', paid_by_user = ${acc},
+          paid_at = (${o.on}::date + interval '2 days') AT TIME ZONE 'Africa/Nairobi',
+          payment_method = ${method}, payment_ref = ${paymentRef} WHERE id = ${e.id}
+        RETURNING (paid_at AT TIME ZONE 'Africa/Nairobi')::date::text AS date, amount_kes_minor::text AS amount`;
       await ev("approved", "paid", acc, o.ref ?? null);
+      // Relative fixture dates can fall outside the year of the opening balances.
+      if (s.allowNewPeriods && !(await periodFor(tx, curia.id, payment.date))) {
+        const fiscalYear = Number(payment.date.slice(0, 4));
+        for (const period of fiscalYearPeriods(fiscalYear, 1)) {
+          await t`INSERT INTO accounting_periods (tenant_id, financial_entity_id, name, fiscal_year, start_date, end_date, created_by)
+                  VALUES (${T1}, ${curia.id}, ${period.name}, ${fiscalYear}, ${period.start}, ${period.end}, ${acc})`;
+        }
+      }
+      const [{ full_name: personName }] = await t<{ full_name: string }[]>`SELECT full_name FROM persons WHERE id = ${o.person}`;
+      const categoryLabel = CATEGORY_LABEL[o.cat] ?? o.cat;
+      const built = welfareJournal({ category: o.cat, categoryLabel, method, amountKes: BigInt(payment.amount), person: personName,
+        orgUnitId: dio }, welfareMappings);
+      if ("missing" in built) throw new Error(`Cannot seed journal for ${number}: missing ${built.missing.join(", ")}`);
+      const journal = await postSourceJournal(tx, { entityId: curia.id, entityName: curia.name, date: payment.date, module: "welfare",
+        recordId: e.id, memo: `Welfare ${number}: ${categoryLabel}, ${personName}`, evidence: paymentRef, lines: built.lines, userId: acc });
+      await t`UPDATE welfare_expenses SET journal_id = ${journal.id}, posted_at = now(), posted_by = ${acc} WHERE id = ${e.id}`;
+      await ev("paid", "paid", acc, `Posted to the books as journal ${journal.number}`);
     }
     if (o.to === "rejected") {
       await t`UPDATE welfare_expenses SET status = 'rejected', decided_by = ${approver}, decided_at = now(), decision_note = ${o.note!} WHERE id = ${e.id}`;

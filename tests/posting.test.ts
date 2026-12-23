@@ -10,6 +10,7 @@ import { loadVehicles } from "@/lib/fleet/queries";
 import { listLeases } from "@/lib/fleet/lease-queries";
 import { leaseJournal, welfareJournal } from "@/lib/accounting/source-posting";
 import { mappingsFor, postSourceJournal } from "@/lib/accounting/post-source";
+import { accountsWithTotals } from "@/lib/accounting/queries";
 import type { SeedResult } from "../scripts/lib/seeder";
 import { freshDatabase } from "./fixtures";
 
@@ -105,18 +106,41 @@ describe("posting through the books", () => {
     const [j] = await inT((tx) => tx<{ id: string }[]>`SELECT id FROM journals WHERE financial_entity_id = ${curia} AND status = 'posted' LIMIT 1`);
     await fails(/posted after it is paid/, (tx) => tx`UPDATE welfare_expenses SET journal_id = ${j.id}, posted_at = now(), posted_by = ${U.accountant} WHERE id = ${req.id}`);
     await fails(/paid welfare expense cannot change/, (tx) => tx`UPDATE welfare_expenses SET payment_ref = 'CHANGED' WHERE id = ${paid.id}`);
-    // Posting a paid expense through its mappings.
-    await inT(async (tx) => {
-      const [e] = await tx<{ category: string; payment_method: string; amount_kes_minor: string; org_unit_id: string }[]>`
-        SELECT category, payment_method, amount_kes_minor::text, org_unit_id FROM welfare_expenses WHERE id = ${paid.id}`;
-      const built = welfareJournal({ category: e.category, categoryLabel: e.category, method: e.payment_method, amountKes: BigInt(e.amount_kes_minor),
-        person: "Test", orgUnitId: e.org_unit_id }, await mappingsFor(tx, curia, "welfare"));
-      if (!("lines" in built)) throw new Error(`missing ${built.missing}`);
-      const jj = await postSourceJournal(tx, { entityId: curia, entityName: "Curia", date: today, module: "welfare", recordId: paid.id,
-        memo: "Test welfare posting", evidence: null, lines: built.lines, userId: U.accountant });
-      await tx`UPDATE welfare_expenses SET journal_id = ${jj.id}, posted_at = now(), posted_by = ${U.accountant} WHERE id = ${paid.id}`;
-    });
     await fails(/it is posted/, (tx) => tx`UPDATE welfare_expenses SET posted_at = now() WHERE id = ${paid.id}`);
+  });
+  it("seeds paid Welfare expenses into the Curia trial balance with source and owner links", async () => {
+    await inT(async (tx) => {
+      const expenses = await tx<{ linked: boolean; amount: string; debit: string; credit: string }[]>`
+        SELECT (j.id IS NOT NULL AND j.status = 'posted' AND j.source_record_id = w.id
+          AND j.source_module = 'welfare' AND j.journal_date = (w.paid_at AT TIME ZONE 'Africa/Nairobi')::date
+          AND j.created_by = w.posted_by AND w.posted_by IS NOT NULL AND count(l.id) = 2
+          AND bool_and(l.org_unit_id = w.org_unit_id)) IS TRUE AS linked,
+          w.amount_kes_minor::text AS amount, sum(l.debit_minor)::text AS debit, sum(l.credit_minor)::text AS credit
+        FROM welfare_expenses w
+        LEFT JOIN journals j ON j.id = w.journal_id AND j.tenant_id = w.tenant_id AND j.financial_entity_id = w.financial_entity_id
+        LEFT JOIN journal_lines l ON l.journal_id = j.id
+        WHERE w.status = 'paid' GROUP BY w.id, j.id`;
+      expect(expenses.length).toBeGreaterThan(0);
+      for (const expense of expenses) {
+        expect(expense).toMatchObject({ linked: true, debit: expense.amount, credit: expense.amount });
+      }
+      const accounts = await accountsWithTotals(tx, curia, today);
+      const sum = (field: "debit_minor" | "credit_minor") => accounts.reduce((total, a) => total + BigInt(a[field]), 0n);
+      expect(sum("debit_minor")).toBe(sum("credit_minor"));
+      const welfareDebits = accounts.filter((a) => a.code === "5110" || a.code === "5120").reduce((total, a) => total + BigInt(a.debit_minor), 0n);
+      expect(welfareDebits).toBe(expenses.reduce((total, expense) => total + BigInt(expense.amount), 0n));
+    });
+  });
+  it("seeds all collection categories with a named user in their own diocese", async () => {
+    for (const tenant of Object.values(data.tenants)) {
+      await withTenant({ tenantId: tenant.id }, async (tx) => {
+        const rows = await tx<{ owned: boolean }[]>`
+          SELECT u.id IS NOT NULL AND u.display_name <> '' AS owned
+          FROM collection_categories c LEFT JOIN users u ON u.id = c.created_by AND u.tenant_id = c.tenant_id`;
+        expect(rows.length).toBeGreaterThan(0);
+        expect(rows.every((row) => row.owned)).toBe(true);
+      });
+    }
   });
 });
 

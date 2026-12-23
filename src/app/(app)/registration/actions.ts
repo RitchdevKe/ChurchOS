@@ -27,17 +27,28 @@ export async function createOrgUnit(_: ActionResult, form: FormData): Promise<Ac
   try {
     const ctx = await requireContext();
     assertCan(ctx.principal, "registration.org_unit.create", { orgUnitId: v.parentId });
+    let books: string | null = null;
     await withTenant({ tenantId: ctx.tenant.id, userId: ctx.user.id }, async (tx) => {
       const [u] = await tx<{ id: string }[]>`
         INSERT INTO org_units (tenant_id, kind, name, code, created_by)
         VALUES (${ctx.tenant.id}, ${v.kind}, ${v.name}, ${v.code}, ${ctx.user.id}) RETURNING id`;
       await tx`INSERT INTO org_unit_relationships (tenant_id, child_id, parent_id, valid_from, reason, created_by)
                VALUES (${ctx.tenant.id}, ${u.id}, ${v.parentId}, ${v.validFrom}, 'Initial registration', ${ctx.user.id})`;
+      // A new unit records into its parent's books (an outstation into its parish's), so it never has nowhere to post.
+      // It can be moved to its own books later (Financial structure > Move a unit's books).
+      const [pb] = await tx<{ financial_entity_id: string; name: string }[]>`
+        SELECT m.financial_entity_id, f.name FROM org_unit_financial_entities m JOIN financial_entities f ON f.id = m.financial_entity_id
+         WHERE m.org_unit_id = ${v.parentId} AND m.valid_from <= ${v.validFrom}::date AND (m.valid_to IS NULL OR m.valid_to > ${v.validFrom}::date)`;
+      if (pb) {
+        await tx`INSERT INTO org_unit_financial_entities (tenant_id, org_unit_id, financial_entity_id, valid_from, reason, created_by)
+                 VALUES (${ctx.tenant.id}, ${u.id}, ${pb.financial_entity_id}, ${v.validFrom}, 'Records into its parent unit''s books', ${ctx.user.id})`;
+      }
+      books = pb?.name ?? null;
       await audit(tx, { action: "registration.org_unit.create", entityType: "org_unit", entityId: u.id,
-        actorUserId: ctx.user.id, details: { ...v } });
+        actorUserId: ctx.user.id, details: { ...v, books } });
     });
     revalidatePath("/registration/organisation");
-    return { ok: `${v.name} registered.` };
+    return { ok: `${v.name} registered.${books ? ` It records into ${books}'s books.` : " Its parent has no books yet: give it books under Financial structure."}` };
   } catch (e) {
     return toResult(e);
   }

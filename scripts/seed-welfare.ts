@@ -3,6 +3,7 @@ import postgres from "postgres";
 import { hashPassword } from "../src/lib/auth/password";
 import { DEFAULT_DEMO_PASSWORD } from "./lib/seeder";
 import { seedWelfare } from "./lib/seed-welfare";
+import { seedPostingMappings } from "./lib/seed-posting";
 
 /** Add the Welfare demo data (studies, scholarships, medical cover, expenses) to an EXISTING demo database. */
 const adminUrl = process.env.DATABASE_ADMIN_URL;
@@ -27,6 +28,12 @@ async function main() {
         dfa: byEmail("dfa@mwangaza.demo")!, accountant: byEmail("accountant@mwangaza.demo")!, bishop: byEmail("bishop@mwangaza.demo")!,
       };
       if (!dio || !role || !users1.dfa || !users1.accountant || !users1.bishop) throw new Error("The demo diocese is missing expected records (run db:migrate first).");
+      const [curia] = await t<{ id: string }[]>`SELECT f.id
+        FROM org_unit_financial_entities m JOIN financial_entities f ON f.tenant_id = m.tenant_id AND f.id = m.financial_entity_id
+        WHERE m.tenant_id = ${T1} AND m.org_unit_id = ${dio.id} AND m.valid_to IS NULL`;
+      if (!curia) throw new Error("The demo diocese is missing the Curia books.");
+      await t`SELECT set_config('app.tenant_id', ${T1}, true)`;
+      await seedPostingMappings(t, { T1, fes: { curia: curia.id }, by: users1.accountant });
       await seedWelfare(t, {
         T1, dio: dio.id, users1, welfareRoleId: role.id,
         user: async (tenantId, email, name, personId = null) => {

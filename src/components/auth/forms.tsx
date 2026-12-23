@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { Eye, EyeOff, KeyRound, Lock, Mail } from "lucide-react";
-import { confirmMfaEnrolment, signInAction, verifyMfa, type FormState } from "@/lib/auth/actions";
+import { acceptInvitation, confirmMfaEnrolment, signInAction, verifyMfa, type FormState } from "@/lib/auth/actions";
 
 const label = "mb-1.5 block text-xs font-extrabold uppercase tracking-wider text-ice/85";
 const field =
@@ -59,6 +59,35 @@ export function MfaCodeForm({ mode }: { mode: "enrol" | "verify" }) {
       </div>
       <ErrorText state={state} />
       <button type="submit" disabled={pending} className={submit}>{pending ? "Checking..." : mode === "enrol" ? "Confirm and continue" : "Verify"}</button>
+    </form>
+  );
+}
+
+/** Set a password from an invitation link (the token is bound into the action, never sent as a field). */
+export function SetPasswordForm({ token, email }: { token: string; email: string }) {
+  const [state, action, pending] = useActionState(acceptInvitation.bind(null, token), undefined);
+  const [show, setShow] = useState(false);
+  return (
+    <form action={action} className="space-y-5">
+      <input type="email" name="username" autoComplete="username" value={email} readOnly hidden />
+      {([["password", "New password"], ["confirm", "Type it again"]] as const).map(([name, text]) => (
+        <div key={name}>
+          <label htmlFor={name} className={label}>{text}</label>
+          <div className="relative">
+            <Lock aria-hidden className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-ocean/60" />
+            <input id={name} name={name} type={show ? "text" : "password"} autoComplete="new-password" required minLength={12} className={`${field} pr-12`} />
+            {name === "password" && (
+              <button type="button" onClick={() => setShow((v) => !v)} aria-label={show ? "Hide passwords" : "Show passwords"}
+                className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-ocean/60 hover:text-ocean">
+                {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            )}
+          </div>
+        </div>
+      ))}
+      <p className="text-xs text-ice/70">At least 12 characters, with letters and numbers.</p>
+      <ErrorText state={state} />
+      <button type="submit" disabled={pending} className={submit}>{pending ? "Saving..." : "Set password"}</button>
     </form>
   );
 }

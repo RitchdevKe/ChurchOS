@@ -18,6 +18,7 @@ export async function seedAccounting(t: Sql, s: {
   user: (tenantId: string, email: string, name: string, personId?: string | null) => Promise<string>;
   person: (tenantId: string, name: string, category: string, title?: string | null) => Promise<string>;
   assign: (tenantId: string, userId: string, roleId: string, scope: { tenant: true } | { unit: string; descendants?: boolean }) => Promise<string>;
+  beforeClosingCuria?: () => Promise<void>;
 }) {
   const { T1, u1, fes, users1 } = s;
 
@@ -70,8 +71,9 @@ export async function seedAccounting(t: Sql, s: {
       }
       return row.id;
     };
-    const finish = async (closer: string) => {
+    const finish = async (closer: string, beforeClose?: () => Promise<void>) => {
       await t`INSERT INTO journal_sequences (tenant_id, financial_entity_id, year, last_value) VALUES (${T1}, ${fe}, ${Y}, ${seq})`;
+      await beforeClose?.();
       // Months before last month are closed (in order), with their close events.
       const toClose = await t<{ id: string }[]>`SELECT id FROM accounting_periods WHERE financial_entity_id = ${fe} AND end_date < ${iso(lastMonth)}::date ORDER BY start_date`;
       for (const p of toClose) {
@@ -128,5 +130,5 @@ export async function seedAccounting(t: Sql, s: {
     lines: [["5020", 1_150_000, 0], ["1020", 0, 1_150_000]] });
   await cu.journal({ date: recent, memo: "Accrue audit fee for the year", evidence: "Engagement letter", maker: acc, status: "submitted",
     lines: [["5040", 350_000, 0], ["2010", 0, 350_000]] });
-  await cu.finish(acc);
+  await cu.finish(acc, s.beforeClosingCuria);
 }

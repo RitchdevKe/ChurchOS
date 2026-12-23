@@ -3,9 +3,9 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getSql, withTenant } from "@/lib/db";
-import { verifyPassword } from "@/lib/auth/password";
+import { hashPassword, passwordProblems, verifyPassword } from "@/lib/auth/password";
 import { createSession, readSession, requestMeta, revokeCurrentSession } from "@/lib/auth/session";
-import { decryptSecret, encryptSecret } from "@/lib/auth/crypto";
+import { decryptSecret, encryptSecret, hashToken } from "@/lib/auth/crypto";
 import { newTotpSecret, verifyTotp } from "@/lib/auth/mfa";
 import { audit } from "@/lib/audit/log";
 import { loadPrincipal } from "@/lib/rbac/authz";
@@ -106,4 +106,29 @@ export async function confirmMfaEnrolment(_: FormState, form: FormData) {
 
 export async function verifyMfa(_: FormState, form: FormData) {
   return checkCode(form, false);
+}
+
+/**
+ * Set a password from a one-time invitation link. The token is the only proof of identity, so the
+ * link is spent at once, and the login becomes active. MFA, where the login's roles need it, is set
+ * up at the first sign-in.
+ */
+export async function acceptInvitation(token: string, _: FormState, form: FormData): Promise<FormState> {
+  const password = String(form.get("password") ?? "");
+  if (password !== String(form.get("confirm") ?? "")) return { error: "The two passwords do not match." };
+  const problem = passwordProblems(password);
+  if (problem) return { error: problem };
+  const [inv] = await getSql()<{ invitation_id: string; tenant_id: string; user_id: string; email: string }[]>`
+    SELECT * FROM auth_find_invitation(${hashToken(token)})`;
+  if (!inv) return { error: "This link has expired or has already been used. Ask your administrator for a new one." };
+  if (password.toLowerCase().includes(inv.email.split("@")[0].toLowerCase())) return { error: "Do not use your email name in your password." };
+  const meta = await requestMeta();
+  const hash = await hashPassword(password);
+  await withTenant({ tenantId: inv.tenant_id, userId: inv.user_id }, async (tx) => {
+    const done = await tx`UPDATE users SET password_hash = ${hash}, status = 'active' WHERE id = ${inv.user_id} AND status = 'invited' RETURNING id`;
+    if (done.length === 0) throw new Error("This login is no longer waiting for a password.");
+    await tx`UPDATE user_invitations SET used_at = now() WHERE id = ${inv.invitation_id}`;
+    await audit(tx, { action: "auth.invitation_accept", entityType: "user", entityId: inv.user_id, actorUserId: inv.user_id, ...meta });
+  });
+  redirect("/login?welcome=1");
 }

@@ -85,6 +85,7 @@ export const TABLE_TRACE: Record<string, Trace> = {
   role_widgets: { via: [["role_id", "roles"]] },
   delegations: { via: [["delegator_user_id", "user"], ["delegate_user_id", "user"]] },
   user_permission_denials: { via: [["user_id", "user"]] },
+  user_invitations: { via: [["user_id", "user"], ["created_by", "user"]] },
 
   // Settings
   tenant_settings: { system: "Diocese-wide settings" },
