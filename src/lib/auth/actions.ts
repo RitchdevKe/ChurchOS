@@ -40,8 +40,8 @@ export async function signInAction(_: FormState, form: FormData): Promise<FormSt
     const [s] = await tx<{ session_hours: number }[]>`SELECT session_hours FROM tenant_settings`;
     // Go straight to the MFA step when the user's roles need it (one redirect, not two).
     const principal = await loadPrincipal(tx, u.tenant_id, u.user_id);
-    const [m] = await tx<{ enrolled: boolean }[]>`SELECT mfa_enrolled_at IS NOT NULL AS enrolled FROM users WHERE id = ${u.user_id}`;
-    const next = !principal.requiresMfa ? "/dashboard" : m.enrolled ? "/mfa/verify" : "/mfa/enrol";
+    const [m] = await tx<{ enrolled: boolean; mfa_recovery_required: boolean }[]>`SELECT mfa_enrolled_at IS NOT NULL AS enrolled, mfa_recovery_required FROM users WHERE id = ${u.user_id}`;
+    const next = m.mfa_recovery_required ? "/mfa/enrol" : !principal.requiresMfa ? "/dashboard" : m.enrolled ? "/mfa/verify" : "/mfa/enrol";
     return { hours: s?.session_hours ?? 8, next };
   });
   await createSession(u.tenant_id, u.user_id, hours);
@@ -64,7 +64,9 @@ export async function beginMfaEnrolment(): Promise<string> {
   if (!s) redirect("/login");
   return withTenant({ tenantId: s.tenant_id, userId: s.user_id }, async (tx) => {
     const [u] = await tx<{ mfa_enrolled_at: Date | null; mfa_secret_enc: string | null }[]>`
-      SELECT mfa_enrolled_at, mfa_secret_enc FROM users WHERE id = ${s.user_id}`;
+      SELECT mfa_enrolled_at, mfa_secret_enc FROM users WHERE id = ${s.user_id} FOR UPDATE`;
+    const [session] = await tx`SELECT id FROM sessions WHERE id = ${s.session_id} AND revoked_at IS NULL AND expires_at > now()`;
+    if (!session) redirect("/login");
     if (u.mfa_enrolled_at) redirect("/mfa/verify");
     if (u.mfa_secret_enc) return decryptSecret(u.mfa_secret_enc);
     const secret = newTotpSecret();
@@ -80,15 +82,16 @@ async function checkCode(form: FormData, enrolling: boolean): Promise<FormState>
   const meta = await requestMeta();
   const ok = await withTenant({ tenantId: s.tenant_id, userId: s.user_id }, async (tx) => {
     const [u] = await tx<{ mfa_secret_enc: string | null; mfa_enrolled_at: Date | null }[]>`
-      SELECT mfa_secret_enc, mfa_enrolled_at FROM users WHERE id = ${s.user_id}`;
-    if (!u.mfa_secret_enc || (!enrolling && !u.mfa_enrolled_at)) return false;
+      SELECT mfa_secret_enc, mfa_enrolled_at FROM users WHERE id = ${s.user_id} FOR UPDATE`;
+    const [session] = await tx`SELECT id FROM sessions WHERE id = ${s.session_id} AND revoked_at IS NULL AND expires_at > now()`;
+    if (!session || !u.mfa_secret_enc || enrolling === Boolean(u.mfa_enrolled_at)) return false;
     const valid = verifyTotp(decryptSecret(u.mfa_secret_enc), code);
     await audit(tx, {
       action: enrolling ? "auth.mfa_enrol" : "auth.mfa_verify", entityType: "user", entityId: s.user_id,
       actorUserId: s.user_id, outcome: valid ? "success" : "failure", ...meta,
     });
     if (valid) {
-      if (enrolling) await tx`UPDATE users SET mfa_enrolled_at = now() WHERE id = ${s.user_id}`;
+      if (enrolling) await tx`UPDATE users SET mfa_enrolled_at = now(), mfa_recovery_required = false WHERE id = ${s.user_id}`;
       await tx`UPDATE sessions SET mfa_verified_at = now() WHERE id = ${s.session_id}`;
     }
     return valid;

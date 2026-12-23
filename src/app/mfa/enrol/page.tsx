@@ -15,7 +15,7 @@ export default async function MfaEnrolPage() {
   const qr = await QRCode.toDataURL(totpUri(secret, ctx.user.email), { margin: 1, width: 200, color: { dark: "#0C2A49" } });
   return (
     <AuthFrame title="Set up two-step verification"
-      subtitle="Your role handles finance, HR or administration, so it needs a second step at sign-in.">
+      subtitle={ctx.user.mfaRecoveryRequired ? "Scan a new QR code to finish recovering your account." : "Your role requires two-step verification."}>
       <ol className="mb-4 list-decimal space-y-1 pl-5 text-sm text-ice/80">
         <li>Open an authenticator app (Google Authenticator, Microsoft Authenticator or similar).</li>
         <li>Scan this code, or type the key below.</li>
