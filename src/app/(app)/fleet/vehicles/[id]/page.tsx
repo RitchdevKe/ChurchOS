@@ -10,6 +10,9 @@ import {
   BODY_TYPES, CLAIM_STATUS, COVER_LABELS, COVER_STATE, FUEL_TYPES, INCIDENT_TYPES, USAGE_LABELS, VALUATION_METHODS, VEHICLE_STATUS, kes, daysBetween, holderLabel,
 } from "@/lib/fleet/catalog";
 import { insuranceAdequacy } from "@/lib/fleet/premium";
+import { premiumRows } from "@/lib/fleet/premiums";
+import { listTrips } from "@/lib/fleet/ops-queries";
+import { fuelLevel } from "@/lib/fleet/ops";
 import { FleetMap } from "@/components/fleet/FleetMap";
 import { ActionForm } from "@/components/ActionForm";
 import { RegistrationTag } from "@/components/RegistrationTag";
@@ -67,10 +70,12 @@ export default async function VehiclePage({ params }: { params: Promise<{ id: st
     if (v.lat != null) {
       await audit(tx, { action: "fleet.tracking.view", entityType: "vehicles", entityId: id, actorUserId: ctx.user.id });
     }
-    return { v, policies, claims, valuations, custody, positions, forms, canEdit, canMove };
+    const premiums = new Map((await premiumRows(tx, [id], today)).map((r) => [r.id, r]));
+    const trips = await listTrips(tx, p, { vehicleId: id, status: ["in_progress", "completed"], limit: 8 });
+    return { v, policies, premiums, trips, claims, valuations, custody, positions, forms, canEdit, canMove };
   });
   if (!data) return <NoAccess />;
-  const { v, policies, claims, valuations, custody, positions, forms, canEdit, canMove } = data;
+  const { v, policies, premiums, trips, claims, valuations, custody, positions, forms, canEdit, canMove } = data;
   const adequacy = insuranceAdequacy(v.sum_insured_minor ? BigInt(v.sum_insured_minor) : null, v.valuation_minor ? BigInt(v.valuation_minor) : null);
   const age = new Date(today).getFullYear() - v.year_of_manufacture;
   const daysLeft = v.policy_end ? daysBetween(today, v.policy_end) : null;
@@ -78,17 +83,19 @@ export default async function VehiclePage({ params }: { params: Promise<{ id: st
   const rows: [string, React.ReactNode][] = [
     ["Make & model", `${v.make} ${v.model}`],
     ["Year of manufacture", `${v.year_of_manufacture} (${age} yr${age === 1 ? "" : "s"} old)`],
-    ["Body / fuel", [v.body_type && BODY_TYPES[v.body_type], v.fuel_type && FUEL_TYPES[v.fuel_type], v.engine_cc && `${v.engine_cc} cc`].filter(Boolean).join(" · ") || "-"],
+    ["Engine capacity", v.engine_cc ? `${v.engine_cc.toLocaleString("en-KE")} cc` : "Not recorded"],
+    ["Chassis number", v.chassis_no ?? "Not recorded"],
+    ["Engine number", v.engine_no ?? "Not recorded"],
+    ["Body / fuel", [v.body_type && BODY_TYPES[v.body_type], v.fuel_type && FUEL_TYPES[v.fuel_type]].filter(Boolean).join(" · ") || "-"],
     ["Usage", USAGE_LABELS[v.usage_class]],
-    ["Year of purchase", v.purchase_date ? `${v.purchase_date.slice(0, 4)} (${fmtDate(v.purchase_date)})` : "-"],
+    ["Registered owner", v.legal_owner ?? "Not recorded"],
+    ["Attached to", <>{holderLabel(v)}{v.holder_kind === "institution" && <span className="text-xs text-ink/60"> (reports to {v.custodian_unit})</span>}{v.custodian_person && ` · ${v.custodian_person}`}<span className="text-xs text-ink/60">{v.custody_since && ` since ${fmtDate(v.custody_since)}`}</span></>],
+    ["Date of purchase", v.purchase_date ? fmtDate(v.purchase_date) : "Not recorded"],
     ["Purchase value", kes(v.purchase_value_minor)],
     ["Current valuation", v.valuation_minor ? <>{kes(v.valuation_minor)} <span className="text-xs text-ink/60">({fmtDate(v.valuation_date)}, {VALUATION_METHODS[v.valuation_method!]})</span></> : "No valuation"],
     ["Insurance", <span key="i" className="flex flex-wrap items-center gap-2"><Badge tone={COVER_STATE[v.cover].tone}>{COVER_STATE[v.cover].label}</Badge>
       {v.insurer && <span>{v.insurer} · {COVER_LABELS[v.cover_type!]} · to {fmtDate(v.policy_end)}{daysLeft != null && ` (${daysLeft} days)`}</span>}</span>],
-    ["Held by", <>{holderLabel(v)}{v.holder_kind === "institution" && <span className="text-xs text-ink/60"> (reports to {v.custodian_unit})</span>}{v.custodian_person && ` · ${v.custodian_person}`}<span className="text-xs text-ink/60">{v.custody_since && ` since ${fmtDate(v.custody_since)}`}</span></>],
-    ["Legal owner (logbook)", v.legal_owner ?? "Not recorded"],
     ["Books", v.financial_entity ?? "Not recorded"],
-    ["Chassis / engine no.", `${v.chassis_no ?? "-"} / ${v.engine_no ?? "-"}`],
     ["Tracker", v.tracker_device_id ?? "None linked"],
   ];
 
@@ -116,7 +123,7 @@ export default async function VehiclePage({ params }: { params: Promise<{ id: st
 
       <div className="grid gap-5 xl:grid-cols-[1.1fr_1fr]">
         <Card title="Details">
-          <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-[180px_1fr]">
+          <dl className="grid gap-x-4 gap-y-2 text-sm grid-cols-[7.5rem_1fr] sm:grid-cols-[180px_1fr]">
             {rows.map(([k, val]) => (<div key={k} className="contents"><dt className="font-bold text-ocean/70">{k}</dt><dd>{val}</dd></div>))}
           </dl>
         </Card>
@@ -130,15 +137,30 @@ export default async function VehiclePage({ params }: { params: Promise<{ id: st
         </Card>
       </div>
 
-      <Card title="Insurance policies" actions={<Link href="/fleet/insurance?tab=renewals" className="text-xs font-bold text-ocean underline">Renewals &amp; premiums</Link>}>
-        <Table head={["Insurer", "Policy no.", "Cover", "Period", "Sum insured", "Premium", "Status"]} empty="No policies recorded.">
+      <Card title="Insurance policies" actions={can(p, "fleet.insurance.view") && <Link href="/fleet/insurance?tab=premiums" className="text-xs font-bold text-ocean underline">Premiums &amp; payments</Link>}>
+        <Table head={["Insurer", "Policy no.", "Cover", "Period", "Sum insured", "Premium", "Paid", "Balance", "Status"]} empty="No policies recorded.">
           {policies.map((x) => (
             <tr key={x.id}>
               <Td>{x.insurer}</Td><Td className="font-mono text-xs">{x.policy_number}</Td><Td>{COVER_LABELS[x.cover_type]}</Td>
               <Td>{fmtDate(x.start_date)} - {fmtDate(x.end_date)}</Td><Td className="tabular-nums">{kes(x.sum_insured_minor)}</Td>
               <Td className="tabular-nums">{kes(x.total_premium_minor)}</Td>
+              {premiums.get(x.id)!.state === "untracked" ? <><Td>Not tracked</Td><Td>-</Td></>
+                : <><Td className="tabular-nums">{kes(premiums.get(x.id)!.paid)}</Td><Td className="font-bold tabular-nums">{kes(premiums.get(x.id)!.balance)}</Td></>}
               <Td>{x.status === "cancelled" ? <Badge tone="grey">Cancelled</Badge> : x.end_date < today ? <Badge tone="grey">Expired</Badge>
                 : x.start_date > today ? <Badge tone="ocean">Starts later</Badge> : <Badge tone="mint">In force</Badge>}</Td>
+            </tr>
+          ))}
+        </Table>
+      </Card>
+
+      <Card title="Workbook" actions={can(p, "fleet.trip.view") && <Link href={`/fleet/logistics?tab=trips&vehicle=${v.id}`} className="text-xs font-bold text-ocean underline">All entries</Link>}>
+        <Table head={["Trip", "Left", "Returned", "Fuel out / in", "Distance", "Signed off"]} empty="This vehicle has no trips yet.">
+          {trips.map((t) => (
+            <tr key={t.id}>
+              <Td><Link href={`/fleet/trips/${t.id}`} className="font-bold text-ocean hover:underline">{t.destination}</Link><div className="text-xs text-ink/60">{t.driver}</div></Td>
+              <Td>{fmtDateTime(t.started_at, ctx.tenant.timezone)}</Td><Td>{t.ended_at ? fmtDateTime(t.ended_at, ctx.tenant.timezone) : "On the road"}</Td>
+              <Td>{fuelLevel(t.start_fuel)} / {t.ended_at ? fuelLevel(t.end_fuel) : "-"}</Td>
+              <Td className="tabular-nums">{t.distance_km != null ? `${t.distance_km.toLocaleString("en-KE")} km` : "-"}</Td><Td>{t.signed_off_by_name ?? "-"}</Td>
             </tr>
           ))}
         </Table>

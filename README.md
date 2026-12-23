@@ -26,6 +26,15 @@ The owner's 15 points replace the blueprint's scope. Phase 1 (foundation) is bui
 `npm run test:parallel` runs every test in six parts, each with its own local database. `npm run db:seed:departments` adds the demo
 head of department, initiator and pool car to an existing demo database.
 
+Phase 2 (vehicles and insurance) adds:
+
+- **Premium payments** (Fleet > Insurance > Premiums & payments): each payment has a date, amount, method and reference; the balance is the
+  policy's premium less payments that are not void. The database refuses overpayment and repeated references. Payments are recorded, not made,
+  and are not posted to the accounts. Policies from before migration 0024 have no due date and show as "Payments not tracked".
+- **Digital workbook** (Fleet > Trips & workbook): time, odometer and fuel level (eighths of a tank) when a vehicle leaves and returns, then a
+  one-time sign-off by the requesting department's head (`fleet.trip.verify`), who cannot be the requester.
+- **Sidebar** grouped by the work people do (`MENU_GROUPS` in `src/lib/modules.ts`); a test keeps every page in it exactly once.
+
 ## Status before the refactor: Phase 1 (Foundation) built; Phase 2 started (accounting core, collections)
 
 | Area | State |

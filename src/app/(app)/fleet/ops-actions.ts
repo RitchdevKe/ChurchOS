@@ -11,7 +11,7 @@ import { nextDocumentNumber } from "@/lib/accounting/numbering";
 import { custodianOn } from "@/lib/fleet/ops-queries";
 import { todayIn } from "@/lib/fleet/queries";
 import {
-  COMPLIANCE_KINDS, LICENCE_CLASSES, PAYMENT_METHODS, REQUIRED_COMPLIANCE, SERVICE_KINDS, addMonths, classesFor, dateIn,
+  COMPLIANCE_KINDS, LICENCE_CLASSES, PAYMENT_METHODS, REQUIRED_COMPLIANCE, SERVICE_KINDS, addMonths, classesFor, dateIn, fuelLevel,
   licenceCovers, localToIso,
 } from "@/lib/fleet/ops";
 import { STAGE_PERMISSION, bookableVehicles, tripDecision, type BookableVehicle, type TripStage } from "@/lib/fleet/booking";
@@ -102,6 +102,7 @@ async function checkDriver(tx: Tx, ctx: AppContext, driverId: string, v: Veh) {
     throw new UserError(`${d.name}'s licence does not cover ${v.registration_no} (needs class ${classesFor(v.body_type, v.seats).join(" or ")}).`);
 }
 
+const fuelStr = z.string().regex(/^[0-8]$/, "Choose the fuel level.").transform(Number);
 const BOOKING = [...LOGISTICS, "/home", "/requests", "/approvals"];
 const isUuid = (v: FormDataEntryValue | null) => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v);
 
@@ -272,7 +273,7 @@ export async function cancelTrip(tripId: string, _: ActionResult, form: FormData
 }
 
 export async function startTrip(tripId: string, _: ActionResult, form: FormData): Promise<ActionResult> {
-  const r = z.object({ startedAt: z.string().min(1, "A start time is required."), startOdometer: intStr("The odometer reading") })
+  const r = z.object({ startedAt: z.string().min(1, "A start time is required."), startOdometer: intStr("The odometer reading"), startFuel: fuelStr })
     .safeParse(Object.fromEntries(form));
   if (first(r)) return first(r)!;
   const v = r.data!;
@@ -284,16 +285,16 @@ export async function startTrip(tripId: string, _: ActionResult, form: FormData)
     if (!at) throw new UserError("Check the start time.");
     notFuture(ctx, at, "The start time");
     if (new Date(at).getTime() < new Date(t.depart_at).getTime() - 24 * 3600_000) throw new UserError("The trip cannot start a day or more before its booked departure.");
-    await tx`UPDATE trips SET status = 'in_progress', started_at = ${at}, start_odometer = ${v.startOdometer} WHERE id = ${tripId}`;
-    await tripEvent(tx, tripId, "approved", "in_progress", ctx.user.id, `Odometer ${v.startOdometer.toLocaleString("en-KE")} km`);
+    await tx`UPDATE trips SET status = 'in_progress', started_at = ${at}, start_odometer = ${v.startOdometer}, start_fuel = ${v.startFuel} WHERE id = ${tripId}`;
+    await tripEvent(tx, tripId, "approved", "in_progress", ctx.user.id, `Odometer ${v.startOdometer.toLocaleString("en-KE")} km, fuel ${fuelLevel(v.startFuel)}`);
     await audit(tx, { action: "fleet.trip.start", entityType: "trips", entityId: tripId, actorUserId: ctx.user.id,
-      details: { number: t.number, start_odometer: v.startOdometer, started_at: at } });
-    return `Trip ${t.number} started.`;
+      details: { number: t.number, start_odometer: v.startOdometer, start_fuel: v.startFuel, started_at: at } });
+    return `Departure recorded for ${t.number}.`;
   });
 }
 
 export async function completeTrip(tripId: string, _: ActionResult, form: FormData): Promise<ActionResult> {
-  const r = z.object({ endedAt: z.string().min(1, "An arrival time is required."), endOdometer: intStr("The odometer reading"), note: optText(500) })
+  const r = z.object({ endedAt: z.string().min(1, "An arrival time is required."), endOdometer: intStr("The odometer reading"), endFuel: fuelStr, note: optText(500) })
     .safeParse(Object.fromEntries(form));
   if (first(r)) return first(r)!;
   const v = r.data!;
@@ -307,12 +308,35 @@ export async function completeTrip(tripId: string, _: ActionResult, form: FormDa
     if (t.started_at && at < new Date(t.started_at).toISOString()) throw new UserError("The trip cannot end before it started.");
     if (t.start_odometer != null && v.endOdometer < t.start_odometer)
       throw new UserError(`The closing reading cannot be below the opening ${t.start_odometer.toLocaleString("en-KE")} km.`);
-    await tx`UPDATE trips SET status = 'completed', ended_at = ${at}, end_odometer = ${v.endOdometer}, completion_note = ${v.note} WHERE id = ${tripId}`;
+    await tx`UPDATE trips SET status = 'completed', ended_at = ${at}, end_odometer = ${v.endOdometer}, end_fuel = ${v.endFuel}, completion_note = ${v.note} WHERE id = ${tripId}`;
     const km = v.endOdometer - (t.start_odometer ?? v.endOdometer);
-    await tripEvent(tx, tripId, "in_progress", "completed", ctx.user.id, `Odometer ${v.endOdometer.toLocaleString("en-KE")} km (${km.toLocaleString("en-KE")} km)${v.note ? `: ${v.note}` : ""}`);
+    await tripEvent(tx, tripId, "in_progress", "completed", ctx.user.id, `Odometer ${v.endOdometer.toLocaleString("en-KE")} km (${km.toLocaleString("en-KE")} km), fuel ${fuelLevel(v.endFuel)}${v.note ? `: ${v.note}` : ""}`);
     await audit(tx, { action: "fleet.trip.complete", entityType: "trips", entityId: tripId, actorUserId: ctx.user.id,
-      details: { number: t.number, end_odometer: v.endOdometer, distance_km: km } });
-    return `Trip ${t.number} completed: ${km.toLocaleString("en-KE")} km.`;
+      details: { number: t.number, end_odometer: v.endOdometer, end_fuel: v.endFuel, distance_km: km } });
+    const heads = await nearestHolders(tx, "fleet.trip.verify", t.requesting_unit_id, [t.requested_by]);
+    const told = await notify(tx, heads, { title: `Sign off vehicle trip ${t.number}`, body: "The vehicle is back. Check the workbook entry and sign it off.",
+      href: `/fleet/trips/${tripId}`, entityType: "trips", entityId: tripId, needsAction: true });
+    emailNotices(ctx.tenant.id, told);
+    return `Return recorded for ${t.number}: ${km.toLocaleString("en-KE")} km. ${told.length ? "The head of department has been asked to sign it off."
+      : "Nobody can sign it off yet; ask your administrator to assign a head of department."}`;
+  });
+}
+
+/** The head of department signs the finished workbook entry. */
+export async function signOffTrip(tripId: string, _: ActionResult, form: FormData): Promise<ActionResult> {
+  const note = String(form.get("note") ?? "").trim().slice(0, 300) || null;
+  return run("fleet.trip.verify", [...BOOKING, `/fleet/trips/${tripId}`], async (ctx, tx) => {
+    const t = await lockTrip(tx, tripId);
+    if (t.status !== "completed") throw new UserError("Only a trip that has returned can be signed off.");
+    assertCan(ctx.principal, "fleet.trip.verify", { orgUnitId: t.requesting_unit_id });
+    if (t.requested_by === ctx.user.id) throw new UserError("You requested this trip, so another person must sign it off.");
+    const done = await tx`UPDATE trips SET signed_off_by = ${ctx.user.id}, signed_off_at = now(), signoff_note = ${note}
+                           WHERE id = ${tripId} AND signed_off_at IS NULL AND end_fuel IS NOT NULL RETURNING id`;
+    if (!done.length) throw new UserError("This trip is not waiting for a signature. Reload the page.");
+    await tripEvent(tx, tripId, "completed", "signed_off", ctx.user.id, note);
+    await audit(tx, { action: "fleet.trip.sign_off", entityType: "trips", entityId: tripId, actorUserId: ctx.user.id, details: { number: t.number, note } });
+    await resolveNotices(tx, "trips", tripId);
+    return `Trip ${t.number} signed off.`;
   });
 }
 

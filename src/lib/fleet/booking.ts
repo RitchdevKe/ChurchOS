@@ -74,6 +74,12 @@ export async function requestUnits(tx: Tx, p: Principal) {
 export type TripStage = "hod" | "transport";
 export const STAGE_PERMISSION = { hod: "fleet.trip.verify", transport: "fleet.trip.approve" } as const;
 
+/** Whether this person can sign a finished trip's workbook entry: the asking department's head, never the requester. */
+export function canSignOff(p: Principal, t: { status: string; requested_by: string; requesting_unit_id: string; end_fuel: number | null; signed_off_at: Date | null }) {
+  return t.status === "completed" && t.end_fuel != null && !t.signed_off_at && t.requested_by !== p.userId
+    && can(p, STAGE_PERMISSION.hod, { orgUnitId: t.requesting_unit_id });
+}
+
 /** The decision this person can make on a trip now, if any. Nobody decides on their own request or twice. */
 export function tripDecision(p: Principal, t: { status: string; requested_by: string; hod_decided_by: string | null;
   requesting_unit_id: string; org_unit_id: string }): TripStage | null {

@@ -128,12 +128,12 @@ export const MODULES: ModuleDef[] = [
       f("map", "Live map", 4, true), f("vehicles", "Vehicles", 4, true), f("valuations", "Valuations", 4, true),
       f("custody", "Custody", 4, true), f("tracking", "Tracking devices", 4, true)] },
     { slug: "insurance", label: "Insurance", permission: "fleet.insurance.view",
-      blurb: "Cover status, renewals priced from the latest valuation, claims from accident to settlement, and premium rates.", features: [
-      f("overview", "Overview", 4, true), f("policies", "Policies", 4, true), f("renewals", "Renewals & premiums", 4, true),
+      blurb: "Cover status, premiums paid and owing, renewals priced from the latest valuation, claims from accident to settlement, and premium rates.", features: [
+      f("overview", "Overview", 4, true), f("premiums", "Premiums & payments", 4, true), f("policies", "Policies", 4, true), f("renewals", "Renewals", 4, true),
       f("claims", "Claims", 4, true), f("rates", "Premium rates", 4, true)] },
-    { slug: "logistics", label: "Trips & drivers", permission: "fleet.trip.view",
-      blurb: "Vehicle requests approved by the head of department and then the transport office, the trip log with odometer readings, and drivers with their NTSA licences.", features: [
-      f("requests", "Vehicle requests", 4, true), f("trips", "Trip log", 4, true), f("drivers", "Drivers & licences", 4, true)] },
+    { slug: "logistics", label: "Trips & workbook", permission: "fleet.trip.view",
+      blurb: "Vehicle requests approved by the head of department and then the transport office, the workbook of vehicles leaving and returning, and drivers with their NTSA licences.", features: [
+      f("requests", "Vehicle requests", 4, true), f("trips", "Workbook", 4, true), f("drivers", "Drivers & licences", 4, true)] },
     { slug: "upkeep", label: "Fuel & servicing", permission: "fleet.upkeep.view",
       blurb: "Fuel and consumption, servicing and repairs with what is due next, and inspections, speed governors and permits.", features: [
       f("fuel", "Fuel", 4, true), f("servicing", "Servicing", 4, true), f("inspection", "Inspection & licensing", 4, true)] },
@@ -222,6 +222,41 @@ export const MODULES: ModuleDef[] = [
 export const MENU: ModuleDef[] = MODULES.filter((m) => !m.retired)
   .map((m) => ({ ...m, subs: m.subs.filter((s) => !s.retired && subReady(s)) }))
   .filter((m) => m.subs.length > 0);
+
+/**
+ * The sidebar: the same pages, grouped by the work people come to do rather than by module.
+ * Each entry is "module/submodule"; a label is given only where the page's own name is unclear in the menu.
+ * A test checks that every page in MENU appears here exactly once.
+ */
+type MenuEntry = { page: string; label?: string; also?: string[] };
+export const MENU_GROUPS: { id: string; label: string; icon: string; entries: MenuEntry[] }[] = [
+  { id: "vehicles", label: "Vehicles", icon: "Truck", entries: [
+    { page: "fleet/", label: "Vehicle register" }, { page: "fleet/insurance" }, { page: "fleet/logistics", also: ["/fleet/trips"] }, { page: "fleet/upkeep" }] },
+  { id: "money", label: "Money", icon: "Wallet", entries: [
+    { page: "finance/collections" }, { page: "finance/budgets" }, { page: "expenditure/requests", label: "Spending requests" },
+    { page: "dashboard/queues", label: "Finance queues" }] },
+  { id: "accounts", label: "Accounts", icon: "BookOpen", entries: [
+    { page: "accounting/chart-of-accounts" }, { page: "accounting/journals" }, { page: "accounting/close" }] },
+  { id: "welfare", label: "Welfare", icon: "HeartHandshake", entries: [{ page: "welfare/" }, { page: "welfare/health-insurance" }] },
+  { id: "records", label: "People & records", icon: "Users", entries: [
+    { page: "registration/people" }, { page: "registration/organisation" }, { page: "registration/financial-structure" }, { page: "registration/partners" },
+    { page: "registration/registry", label: "All records" }] },
+  { id: "admin", label: "Administration", icon: "Settings", entries: [
+    { page: "dashboard/", label: "Dashboard" }, { page: "settings/profile", label: "Diocese profile" }, { page: "settings/roles" }, { page: "settings/permissions" },
+    { page: "settings/widgets", label: "Dashboard panels" }, { page: "settings/rules" }, { page: "settings/integrations" }, { page: "settings/audit" }] },
+];
+
+/** The menu for one person: `allowed` decides each page; empty groups are left out. */
+export function menuFor(allowed: (m: ModuleDef, s: SubModule) => boolean) {
+  return MENU_GROUPS.map((g) => ({
+    id: g.id, label: g.label, icon: g.icon,
+    links: g.entries.flatMap((e) => {
+      const [slug, sub] = e.page.split("/");
+      const m = MENU.find((x) => x.slug === slug), s = m?.subs.find((x) => x.slug === sub);
+      return m && s && allowed(m, s) ? [{ label: e.label ?? s.label, href: subHref(m, s), also: e.also }] : [];
+    }),
+  })).filter((g) => g.links.length > 0);
+}
 
 export function moduleBySlug(slug: string) {
   return MODULES.find((m) => m.slug === slug);

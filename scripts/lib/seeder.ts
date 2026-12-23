@@ -136,10 +136,10 @@ export async function seedFleet(t: Sql, s: {
     const [r] = await t<{ id: string }[]>`
       INSERT INTO insurance_policies (tenant_id, vehicle_id, insurer, broker, policy_number, cover_type, usage_class, sum_insured_minor,
                                       basic_premium_minor, extensions_minor, levies_minor, stamp_duty_minor, excess_minor, extensions,
-                                      start_date, end_date, certificate_number, created_by)
+                                      start_date, end_date, certificate_number, premium_due_on, created_by)
       VALUES (${T1}, ${ids[key]}, ${o.insurer}, 'Demo Insurance Brokers', ${o.no}, ${o.cover}, ${o.usage}, ${o.si == null ? null : kesMinor(o.si)},
               ${kesMinor(o.basic)}, ${kesMinor(o.ext)}, ${kesMinor(levies)}, ${kesMinor(40)}, ${o.excess == null ? null : kesMinor(o.excess)}, ${o.exts},
-              ${o.start}, ${o.end}, ${"DEMO-C" + o.no.slice(-5)}, ${users1.fleet})
+              ${o.start}, ${o.end}, ${"DEMO-C" + o.no.slice(-5)}, ${o.start}, ${users1.fleet})
       RETURNING id`;
     return r.id;
   };
@@ -154,6 +154,13 @@ export async function seedFleet(t: Sql, s: {
     basic: 72_000, ext: 4_500, exts: ["pvt"], start: day(-150), end: day(214), excess: 20_000 });
   await policy("bike", { insurer: baraka, no: "BAR/TPO/2026/07719", cover: "tpo", usage: "private", si: null,
     basic: 3_500, ext: 0, exts: [], start: day(-60), end: day(304) });
+  // Premium payments: the Bishop's car paid in two parts, the Hilux part paid and overdue.
+  const pay = (policyId: string, on: string, kes: number, method: string, reference: string) =>
+    t`INSERT INTO insurance_payments (tenant_id, policy_id, paid_on, amount_minor, method, reference, created_by)
+      VALUES (${T1}, ${policyId}, ${on}, ${kesMinor(kes)}, ${method}, ${reference}, ${users1.fleet})`;
+  await pay(pradoPol, day(-280), 150_000, "bank_transfer", "DEMO-EFT-4411A");
+  await pay(pradoPol, day(-220), 60_000, "cheque", "DEMO-CHQ-000118");
+  await pay(hiluxPol, day(-340), 50_000, "bank_transfer", "DEMO-EFT-11872");
 
   // Claims: an open own-damage claim (awaiting a second person to accept the offer) and a settled windscreen claim.
   const claim = async (o: { no: string; key: string; pol: string; type: string; at: string; loc: string; desc: string; status: string; docs: string[];

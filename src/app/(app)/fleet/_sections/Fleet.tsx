@@ -83,20 +83,38 @@ export async function VehiclesSection() {
         <Stat label="Unallocated" value={inUse.filter((v) => v.holder_kind === "unallocated").length} hint={`${inUse.filter((v) => v.holder_kind === "institution").length} held by institutions · see Custody`} />
       </div>
       <Card title="Vehicle register">
-        <Table head={["Registration", "Vehicle", "Year", "Held by", "Current value", "Insurance", "Status"]} empty="No vehicles in your scope yet.">
+        <ul className="space-y-3 md:hidden">
+          {rows.length === 0 && <li className="text-sm text-ink/60">No vehicles in your scope yet.</li>}
+          {rows.map((v) => (
+            <li key={v.id} className="rounded-xl border border-ice-200 p-3">
+              <div className="flex items-start justify-between gap-2"><VehLink id={v.id} reg={v.registration_no} /><Badge tone={COVER_STATE[v.cover].tone}>{COVER_STATE[v.cover].label}</Badge></div>
+              <p className="text-sm">{v.make} {v.model} · {v.year_of_manufacture}{v.engine_cc ? ` · ${v.engine_cc.toLocaleString("en-KE")} cc` : ""}</p>
+              <dl className="mt-2 grid grid-cols-[7rem_1fr] gap-y-1 text-sm">
+                <dt className="text-ink/65">Chassis no.</dt><dd className="break-all">{v.chassis_no ?? "Not recorded"}</dd>
+                <dt className="text-ink/65">Owner</dt><dd>{v.legal_owner ?? "Not recorded"}</dd>
+                <dt className="text-ink/65">Attached to</dt><dd><HolderCell v={v} /></dd>
+                <dt className="text-ink/65">Purchased</dt><dd>{v.purchase_date ? fmtDate(v.purchase_date) : "Not recorded"}{v.purchase_value_minor ? `, ${kes(v.purchase_value_minor)}` : ""}</dd>
+                <dt className="text-ink/65">Status</dt><dd>{VEHICLE_STATUS[v.status].label}</dd>
+              </dl>
+            </li>
+          ))}
+        </ul>
+        <div className="hidden md:block"><Table head={["Registration", "Vehicle", "CC / chassis no.", "Registered owner", "Attached to", "Purchased", "Current value", "Insurance", "Status"]} empty="No vehicles in your scope yet.">
           {rows.map((v) => (
             <tr key={v.id}>
               <Td><VehLink id={v.id} reg={v.registration_no} /></Td>
-              <Td>{v.make} {v.model}</Td>
-              <Td className="tabular-nums">{v.year_of_manufacture}</Td>
+              <Td>{v.make} {v.model}<div className="text-xs text-ink/60">{v.year_of_manufacture}</div></Td>
+              <Td>{v.engine_cc ? `${v.engine_cc.toLocaleString("en-KE")} cc` : "-"}<div className="font-mono text-xs text-ink/60">{v.chassis_no}</div></Td>
+              <Td>{v.legal_owner ?? "-"}</Td>
               <Td><HolderCell v={v} /></Td>
+              <Td className="whitespace-nowrap">{v.purchase_date ? fmtDate(v.purchase_date) : "-"}<div className="text-xs tabular-nums text-ink/60">{v.purchase_value_minor ? kes(v.purchase_value_minor) : ""}</div></Td>
               <Td className="tabular-nums">{kes(v.valuation_minor)}</Td>
               <Td><Badge tone={COVER_STATE[v.cover].tone}>{COVER_STATE[v.cover].label}</Badge>
                 {v.policy_end && <div className="text-xs text-ink/60">to {fmtDate(v.policy_end)}</div>}</Td>
               <Td><Badge tone={VEHICLE_STATUS[v.status].tone}>{VEHICLE_STATUS[v.status].label}</Badge></Td>
             </tr>
           ))}
-        </Table>
+        </Table></div>
       </Card>
       {canCreate && (
         <Card title="Register a vehicle">

@@ -101,11 +101,17 @@ export async function seedFleetOps(t: Sql, s: {
     await t`UPDATE trips SET status = 'approved', decided_by = ${fleet}, decided_at = ${decided} WHERE id = ${r.id}`;
     await ev("hod_approved", "approved", fleet, null, decided);
     if (o.to === "approved") return r.id;
-    await t`UPDATE trips SET status = 'in_progress', started_at = ${o.out}, start_odometer = ${o.startOdo!} WHERE id = ${r.id}`;
+    await t`UPDATE trips SET status = 'in_progress', started_at = ${o.out}, start_odometer = ${o.startOdo!}, start_fuel = 6 WHERE id = ${r.id}`;
     await ev("approved", "in_progress", fleetSJ, `Odometer ${o.startOdo!.toLocaleString("en-KE")} km`, o.out);
     if (o.to === "in_progress") return r.id;
-    await t`UPDATE trips SET status = 'completed', ended_at = ${o.back}, end_odometer = ${o.endOdo!}, completion_note = ${o.note ?? null} WHERE id = ${r.id}`;
+    await t`UPDATE trips SET status = 'completed', ended_at = ${o.back}, end_odometer = ${o.endOdo!}, completion_note = ${o.note ?? null}, end_fuel = 4 WHERE id = ${r.id}`;
     await ev("in_progress", "completed", fleetSJ, `Odometer ${o.endOdo!.toLocaleString("en-KE")} km (${(o.endOdo! - o.startOdo!).toLocaleString("en-KE")} km)`, o.back);
+    // Older entries are signed; the last few days' wait for the head of department.
+    if (o.back.getTime() < now - 21 * 86400_000) {
+      const signed = new Date(o.back.getTime() + 20 * 3600_000);
+      await t`UPDATE trips SET signed_off_by = ${priest}, signed_off_at = ${signed} WHERE id = ${r.id}`;
+      await ev("completed", "signed_off", priest, null, signed);
+    }
     return r.id;
   }
   const fuel = (vehicle: string, unit: string, when: Date, litres: number, perLitre: number, odometer: number, station: string, by: string,

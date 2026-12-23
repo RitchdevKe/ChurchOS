@@ -1,6 +1,6 @@
 import type { Tx } from "@/lib/db";
 import { entityFilter, scopeFor, type Principal } from "@/lib/rbac/authz";
-import { tripDecision } from "@/lib/fleet/booking";
+import { canSignOff, tripDecision } from "@/lib/fleet/booking";
 import { listTrips } from "@/lib/fleet/ops-queries";
 
 export type Approval = { id: string; kind: string; title: string; detail: string; who: string | null; since: string; amount: string | null; href: string };
@@ -16,6 +16,9 @@ export async function myApprovals(tx: Tx, p: Principal): Promise<Approval[]> {
       detail: `${t.registration_no} · ${t.requesting_unit} · ${t.number}`, who: t.requested_by_name,
       since: new Date(t.requested_at).toISOString(), amount: null, href: `/fleet/trips/${t.id}` }] : [];
   });
+  const workbook = (await listTrips(tx, p, { unsigned: true, limit: 500 })).filter((t) => canSignOff(p, t)).map((t): Approval => ({
+    id: t.id, kind: "Workbook · sign-off", title: `${t.registration_no} back from ${t.destination}`, detail: `${t.requesting_unit} · ${t.number}`,
+    who: t.driver, since: new Date(t.ended_at!).toISOString(), amount: null, href: `/fleet/trips/${t.id}` }));
   const welfare = scopeFor(p, "welfare.expense.approve");
   const journals = entityFilter(p, "accounting.journal.approve");
   const budgets = entityFilter(p, "finance.budget.approve");
@@ -37,5 +40,5 @@ export async function myApprovals(tx: Tx, p: Principal): Promise<Approval[]> {
       LEFT JOIN users u ON u.id = b.owner_id
      WHERE b.approved_by IS NULL AND b.owner_id <> ${p.userId}
        AND (${budgets.all} OR e.reporting_org_unit_id = ANY(${budgets.units}::uuid[]) OR e.id = ANY(${budgets.entities}::uuid[]))`;
-  return [...trips, ...rest].sort((a, b) => new Date(a.since).getTime() - new Date(b.since).getTime());
+  return [...trips, ...workbook, ...rest].sort((a, b) => new Date(a.since).getTime() - new Date(b.since).getTime());
 }

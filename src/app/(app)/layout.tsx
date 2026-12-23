@@ -1,11 +1,10 @@
 import { requireContext } from "@/lib/auth/session";
 import { signOutAction } from "@/lib/auth/actions";
 import { withTenant } from "@/lib/db";
-import { MENU, subHref, subPhase, subReady } from "@/lib/modules";
+import { menuFor } from "@/lib/modules";
 import { can, canAccessModule } from "@/lib/rbac/authz";
 import { noticeCounts } from "@/lib/notifications";
 import { AppShell } from "@/components/shell/AppShell";
-import type { NavModule } from "@/components/shell/types";
 
 export const dynamic = "force-dynamic";
 
@@ -19,20 +18,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   // The menu lists only what this person can open, to keep it short on a phone;
   // the pages themselves still enforce permissions on the server.
-  const nav: NavModule[] = MENU.map((m) => {
-    const moduleLocked = !canAccessModule(p, m.permPrefix);
-    return {
-      id: m.id,
-      label: m.label,
-      icon: m.icon,
-      href: `/${m.slug}`,
-      locked: moduleLocked,
-      subs: m.subs.map((s) => ({
-        label: s.label, href: subHref(m, s), ready: subReady(s), phase: subPhase(s),
-        locked: moduleLocked || (s.permission ? !can(p, s.permission) : false),
-      })).filter((s) => !s.locked),
-    };
-  }).filter((m) => !m.locked && m.subs.length > 0);
+  const nav = menuFor((m, s) => canAccessModule(p, m.permPrefix) && (!s.permission || can(p, s.permission)));
   const counts = await withTenant({ tenantId: ctx.tenant.id, userId: ctx.user.id }, (tx) => noticeCounts(tx, ctx.user.id));
 
   // Scope label for the header: whole diocese, or the assigned units.

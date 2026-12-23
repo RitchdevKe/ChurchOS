@@ -1,14 +1,15 @@
 import { FeaturePage } from "@/components/FeaturePage";
-import { DriversSection, RequestsSection, TripLogSection } from "../_sections/Logistics";
+import { DriversSection, RequestsSection } from "../_sections/Logistics";
+import { WorkbookSection } from "../_sections/Workbook";
 
-export const metadata = { title: "Trips & drivers · Fleet" };
+export const metadata = { title: "Trips & workbook · Fleet" };
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ tab?: string; from?: string; to?: string }> }) {
-  const { tab, from, to } = await searchParams;
+export default async function Page({ searchParams }: { searchParams: Promise<{ tab?: string; from?: string; to?: string; vehicle?: string }> }) {
+  const { tab, from, to, vehicle } = await searchParams;
   return (
     <FeaturePage moduleSlug="fleet" subSlug="logistics" tab={tab} sections={{
       requests: () => <RequestsSection />,
-      trips: () => <TripLogSection from={from} to={to} />,
+      trips: () => <WorkbookSection from={from} to={to} vehicle={vehicle} />,
       drivers: () => <DriversSection />,
     }} />
   );

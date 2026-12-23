@@ -5,7 +5,7 @@ import { BottomNav } from "./BottomNav";
 import { Header } from "./Header";
 import { NoticePopup, useNotices } from "./NoticePopup";
 import { Sidebar } from "./Sidebar";
-import type { NavModule, ShellCounts, ShellTenant, ShellUser } from "./types";
+import type { NavGroup, ShellCounts, ShellTenant, ShellUser } from "./types";
 
 /**
  * The frame around every page. Phones get a bottom bar with the few things people do daily and a
@@ -15,7 +15,7 @@ import type { NavModule, ShellCounts, ShellTenant, ShellUser } from "./types";
 export function AppShell({
   nav, user, tenant, signOut, children, counts, canRequest = false,
 }: {
-  nav: NavModule[];
+  nav: NavGroup[];
   user: ShellUser;
   tenant: ShellTenant;
   signOut: () => Promise<void>;

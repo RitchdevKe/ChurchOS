@@ -86,7 +86,7 @@ export async function loadVehicles(tx: Tx, p: Principal, today: string, opts: { 
 /** Org units a vehicle can be placed with (custody), for forms. */
 export async function custodyUnits(tx: Tx) {
   return tx<{ id: string; name: string; kind: string }[]>`
-    SELECT id, name, kind FROM org_units WHERE status = 'active' AND kind IN ('diocese','department','deanery','parish','outstation','project')
+    SELECT id, name, kind FROM org_units WHERE status = 'active' AND kind IN ('diocese','secretariat','department','deanery','parish','presbytery','outstation','project')
      ORDER BY CASE kind WHEN 'diocese' THEN 0 WHEN 'department' THEN 1 WHEN 'deanery' THEN 2 WHEN 'parish' THEN 3 ELSE 4 END, name`;
 }
 

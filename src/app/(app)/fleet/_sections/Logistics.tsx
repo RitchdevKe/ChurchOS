@@ -5,7 +5,7 @@ import { listDrivers, listTrips, licenceHistory } from "@/lib/fleet/ops-queries"
 import { tripDecision } from "@/lib/fleet/booking";
 import { EXPIRY_STATE, LICENCE_CLASSES, TRIP_STATUS, classesFor, expiryState, licenceCovers } from "@/lib/fleet/ops";
 import { ActionForm, type ActionResult } from "@/components/ActionForm";
-import { Badge, Card, Field, NoAccess, SectionIntro, Stat, Table, Td, btnGhost, btnPrimary, fmtDate, fmtDateTime, inputCls, labelCls } from "@/components/ui";
+import { Badge, Card, Field, NoAccess, SectionIntro, Stat, Table, Td, btnPrimary, fmtDate, fmtDateTime, inputCls, labelCls } from "@/components/ui";
 import { addLicence, registerDriver, setDriverStatus, voidRecord } from "../ops-actions";
 import { ctxTx } from "./Fleet";
 import { Select, opts } from "./fields";
@@ -74,60 +74,6 @@ export async function RequestsSection() {
               <Td><TripLink id={t.id} number={t.number} /></Td><Td>{t.registration_no}</Td><Td>{t.destination}</Td>
               <Td>{fmtDate(t.depart_at, tz)}</Td><Td className="tabular-nums">{km(t.distance_km)}</Td>
               <Td><Badge tone={TRIP_STATUS[t.status].tone}>{TRIP_STATUS[t.status].label}</Badge></Td>
-            </tr>
-          ))}
-        </Table>
-      </Card>
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-export async function TripLogSection({ from, to }: { from?: string; to?: string }) {
-  const { ctx, run, today } = await ctxTx();
-  const p = ctx.principal;
-  if (!can(p, "fleet.trip.view")) return <NoAccess />;
-  const tz = ctx.tenant.timezone;
-  const start = from && /^\d{4}-\d{2}-\d{2}$/.test(from) ? from : `${today.slice(0, 8)}01`;
-  const end = to && /^\d{4}-\d{2}-\d{2}$/.test(to) ? to : today;
-  const trips = await run((tx) => listTrips(tx, p, { status: ["in_progress", "completed"], from: start, to: end, limit: 500 }));
-  const byVehicle = new Map<string, { reg: string; trips: number; km: number }>();
-  for (const t of trips.filter((x) => x.status === "completed")) {
-    const r = byVehicle.get(t.vehicle_id) ?? { reg: t.registration_no, trips: 0, km: 0 };
-    r.trips++; r.km += t.distance_km ?? 0;
-    byVehicle.set(t.vehicle_id, r);
-  }
-  const total = [...byVehicle.values()].reduce((a, r) => a + r.km, 0);
-  return (
-    <div className="space-y-5">
-      <SectionIntro text="Every trip that has left, with the odometer at departure and return. Readings must agree with fuel and service records in time order, so a mistyped reading is caught when it is entered." />
-      <Card>
-        <form className="flex flex-wrap items-end gap-3" method="get">
-          <input type="hidden" name="tab" value="trips" />
-          <div><label className={labelCls} htmlFor="tl-from">From</label><input id="tl-from" type="date" name="from" defaultValue={start} className={inputCls} /></div>
-          <div><label className={labelCls} htmlFor="tl-to">To</label><input id="tl-to" type="date" name="to" defaultValue={end} className={inputCls} /></div>
-          <button className={btnGhost}>Show</button>
-          <span className="ml-auto text-sm text-ink/70">{trips.length} trip(s) · {km(total)} completed</span>
-        </form>
-      </Card>
-      <Card title="By vehicle">
-        <Table head={["Vehicle", "Completed trips", "Distance"]} empty="No completed trips in this period.">
-          {[...byVehicle.values()].sort((a, b) => b.km - a.km).map((r) => (
-            <tr key={r.reg}><Td className="font-semibold">{r.reg}</Td><Td className="tabular-nums">{r.trips}</Td><Td className="tabular-nums">{km(r.km)}</Td></tr>
-          ))}
-        </Table>
-      </Card>
-      <Card title="Trip log">
-        <Table head={["Trip", "Vehicle", "Driver", "Destination", "Left", "Returned", "Odometer", "Distance"]} empty="No trips in this period.">
-          {trips.map((t) => (
-            <tr key={t.id}>
-              <Td><TripLink id={t.id} number={t.number} /></Td>
-              <Td>{t.registration_no}</Td><Td>{t.driver}</Td>
-              <Td className="max-w-xs">{t.destination}<div className="text-xs text-ink/60">{t.purpose}</div></Td>
-              <Td>{fmtDateTime(t.started_at, tz)}</Td>
-              <Td>{t.ended_at ? fmtDateTime(t.ended_at, tz) : <Badge tone="amber">On the road</Badge>}</Td>
-              <Td className="tabular-nums text-xs">{t.start_odometer?.toLocaleString("en-KE")} → {t.end_odometer?.toLocaleString("en-KE") ?? "…"}</Td>
-              <Td className="tabular-nums font-semibold">{km(t.distance_km)}</Td>
             </tr>
           ))}
         </Table>

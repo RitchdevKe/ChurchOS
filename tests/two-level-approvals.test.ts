@@ -10,7 +10,7 @@ import { bookableVehicles, requestUnits, tripDecision } from "@/lib/fleet/bookin
 import { listTrips } from "@/lib/fleet/ops-queries";
 import { myApprovals } from "@/lib/approvals";
 import { myNotices, nearestHolders, noticeCounts, notify, resolveNotices } from "@/lib/notifications";
-import { MENU, MODULES } from "@/lib/modules";
+import { MENU, MENU_GROUPS, MODULES } from "@/lib/modules";
 import { seedDepartments } from "../scripts/lib/seed-departments";
 import type { SeedResult } from "../scripts/lib/seeder";
 import { freshDatabase } from "./fixtures";
@@ -142,5 +142,8 @@ describe("units and menu", () => {
     expect(MENU.find((m) => m.id === "finance")!.subs.map((s) => s.slug)).toContain("collections");
     expect(MENU.find((m) => m.id === "fleet")!.subs.map((s) => s.slug)).not.toContain("leasing");
     expect(MODULES.filter((m) => m.retired).map((m) => m.id)).toEqual(["operations", "assets", "hr_payroll", "communications", "reports"]);
+    // Every working page is in the sidebar once, and every sidebar entry is a real page.
+    const pages = MENU.flatMap((m) => m.subs.map((s) => `${m.slug}/${s.slug}`));
+    expect(MENU_GROUPS.flatMap((g) => g.entries.map((e) => e.page)).sort()).toEqual(pages.sort());
   });
 });

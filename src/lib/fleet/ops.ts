@@ -161,5 +161,9 @@ export function isoToLocal(at: Date | string, timeZone: string) {
     hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(at)).map((p) => [p.type, p.value]));
   return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
 }
+/** Fuel gauge in eighths of a tank, as the driver reads it. */
+export const FUEL_LEVELS = ["Empty", "1/8", "1/4", "3/8", "1/2", "5/8", "3/4", "7/8", "Full"];
+export const fuelLevel = (n: number | null | undefined) => (n == null ? "Not recorded" : FUEL_LEVELS[n]);
+
 /** The calendar date of an instant in the tenant's time zone. */
 export const dateIn = (at: Date | string, timeZone: string) => isoToLocal(at, timeZone).slice(0, 10);

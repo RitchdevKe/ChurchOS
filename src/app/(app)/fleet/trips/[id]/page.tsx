@@ -4,19 +4,19 @@ import { requireContext } from "@/lib/auth/session";
 import { withTenant } from "@/lib/db";
 import { can } from "@/lib/rbac/authz";
 import { listDrivers, listFuel, listTrips, odometers, tripEvents } from "@/lib/fleet/ops-queries";
-import { TRIP_STATUS, isoToLocal, licenceCovers, expiryState } from "@/lib/fleet/ops";
+import { FUEL_LEVELS, TRIP_STATUS, fuelLevel, isoToLocal, licenceCovers, expiryState } from "@/lib/fleet/ops";
 import { kes } from "@/lib/fleet/catalog";
 import { ActionForm } from "@/components/ActionForm";
 import { RegistrationTag } from "@/components/RegistrationTag";
 import { Badge, Card, Field, NoAccess, Table, Td, btnDanger, btnMint, btnPrimary, fmtDateTime, inputCls, labelCls } from "@/components/ui";
-import { tripDecision } from "@/lib/fleet/booking";
-import { approveTrip, cancelTrip, completeTrip, hodApproveTrip, rejectTrip, startTrip } from "../../ops-actions";
+import { canSignOff, tripDecision } from "@/lib/fleet/booking";
+import { approveTrip, cancelTrip, completeTrip, hodApproveTrip, rejectTrip, signOffTrip, startTrip } from "../../ops-actions";
 import { Select } from "../../_sections/fields";
 
 export const metadata = { title: "Trip · Fleet" };
 
 const STEP: Record<string, string> = {
-  requested: "Requested", hod_approved: "First approval (HOD)", approved: "Final approval (transport)", rejected: "Rejected", in_progress: "Started", completed: "Completed", cancelled: "Cancelled",
+  requested: "Requested", hod_approved: "First approval (HOD)", approved: "Final approval (transport)", rejected: "Rejected", in_progress: "Started", completed: "Completed", cancelled: "Cancelled", signed_off: "Signed off (HOD)",
 };
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
@@ -57,7 +57,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     <>
       <header className="mb-5 rounded-2xl border-2 border-ocean bg-gradient-to-br from-ocean-900 via-ocean to-ocean-700 px-6 py-5 text-white">
         <nav aria-label="Breadcrumb" className="text-xs font-extrabold uppercase tracking-[0.18em] text-mint">
-          Fleet <span className="mx-1 text-ice/50">›</span> <Link href="/fleet/logistics" className="hover:underline">Trips &amp; drivers</Link>
+          Fleet <span className="mx-1 text-ice/50">›</span> <Link href="/fleet/logistics" className="hover:underline">Trips &amp; workbook</Link>
         </nav>
         <div className="mt-1 flex flex-wrap items-center gap-3">
           <h1 className="text-2xl font-black tracking-tight">{t.number}</h1>
@@ -78,11 +78,12 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
               <dt className="text-ink/60">Booked back</dt><dd>{fmtDateTime(t.return_at, tz)}</dd>
               <dt className="text-ink/60">Driver</dt><dd>{t.driver ?? "Not assigned yet"}</dd>
               <dt className="text-ink/60">Passengers</dt><dd>{t.passengers}</dd>
-              {t.started_at && <><dt className="text-ink/60">Left</dt><dd>{fmtDateTime(t.started_at, tz)} · {t.start_odometer?.toLocaleString("en-KE")} km</dd></>}
-              {t.ended_at && <><dt className="text-ink/60">Returned</dt><dd>{fmtDateTime(t.ended_at, tz)} · {t.end_odometer?.toLocaleString("en-KE")} km</dd></>}
+              {t.started_at && <><dt className="text-ink/60">Left</dt><dd>{fmtDateTime(t.started_at, tz)}<br />{t.start_odometer?.toLocaleString("en-KE")} km · Fuel: {fuelLevel(t.start_fuel)}</dd></>}
+              {t.ended_at && <><dt className="text-ink/60">Returned</dt><dd>{fmtDateTime(t.ended_at, tz)}<br />{t.end_odometer?.toLocaleString("en-KE")} km · Fuel: {fuelLevel(t.end_fuel)}</dd></>}
               {t.distance_km != null && <><dt className="text-ink/60">Distance</dt><dd className="font-bold">{t.distance_km.toLocaleString("en-KE")} km</dd></>}
               {t.hod_note && <><dt className="text-ink/60">HOD&apos;s note</dt><dd>{t.hod_note}</dd></>}
               {t.decision_note && <><dt className="text-ink/60">Approver&apos;s note</dt><dd>{t.decision_note}</dd></>}
+              {t.signed_off_at && <><dt className="text-ink/60">Signed off</dt><dd>{t.signed_off_by_name}, {fmtDateTime(t.signed_off_at, tz)}{t.signoff_note && <><br />{t.signoff_note}</>}</dd></>}
               {t.completion_note && <><dt className="text-ink/60">Driver&apos;s note</dt><dd>{t.completion_note}</dd></>}
             </dl>
           </Card>
@@ -111,7 +112,15 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           </Card>
         </div>
 
-        <aside className="space-y-5">
+        <aside id="action" className="scroll-mt-24 space-y-5">
+          {canSignOff(p, t) && (
+            <Card title="Head of department sign-off">
+              <p className="mb-3 text-sm text-ink/70">Check the times, odometer and fuel against the trip you approved. Signing closes the workbook entry.</p>
+              <ActionForm action={signOffTrip.bind(null, id)} submitLabel="Sign off" submitClassName={`${btnPrimary} w-full`} className="space-y-3">
+                <Field label="Note (optional)" name="note" id="so-note" maxLength={300} />
+              </ActionForm>
+            </Card>
+          )}
           {waiting && !decision && mine && (
             <Card title="Approval"><p className="text-sm text-ink/70">{t.status === "requested"
               ? "Your request is with the head of department. The transport office approves after that."
@@ -137,20 +146,23 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             </Card>
           )}
           {t.status === "approved" && can(p, "fleet.trip.post", at) && (
-            <Card title="Start the trip">
-              <ActionForm action={startTrip.bind(null, id)} submitLabel="Start trip" submitClassName={btnMint} className="space-y-3">
+            <Card title="Record departure">
+              <ActionForm action={startTrip.bind(null, id)} submitLabel="Vehicle has left" submitClassName={`${btnPrimary} w-full`} className="space-y-3">
                 <Field label="Left at" name="startedAt" id="st-at" type="datetime-local" required defaultValue={nowLocal} max={nowLocal} />
                 <Field label="Odometer (km)" name="startOdometer" id="st-odo" required inputMode="numeric" defaultValue={odo?.reading ?? ""}
                   hint={odo ? `Last reading ${odo.reading.toLocaleString("en-KE")} km, ${fmtDateTime(odo.at, tz)}` : "No earlier reading"} />
+                <Select label="Fuel level" name="startFuel" id="st-fuel" required placeholder="Choose..." options={FUEL_LEVELS.map((label, i) => ({ value: String(i), label }))} />
               </ActionForm>
             </Card>
           )}
           {t.status === "in_progress" && can(p, "fleet.trip.post", at) && (
-            <Card title="Complete the trip">
-              <ActionForm action={completeTrip.bind(null, id)} submitLabel="Complete trip" submitClassName={btnMint} className="space-y-3">
+            <Card title="Record return">
+              <ActionForm action={completeTrip.bind(null, id)} submitLabel="Vehicle is back" submitClassName={`${btnPrimary} w-full`} className="space-y-3">
                 <Field label="Returned at" name="endedAt" id="ct-at" type="datetime-local" required defaultValue={nowLocal} max={nowLocal} />
                 <Field label="Odometer (km)" name="endOdometer" id="ct-odo" required inputMode="numeric"
                   hint={`Left at ${t.start_odometer?.toLocaleString("en-KE")} km`} />
+                <Select label="Fuel level" name="endFuel" id="ct-fuel" required placeholder="Choose..." options={FUEL_LEVELS.map((label, i) => ({ value: String(i), label }))}
+                  hint={`Left with: ${fuelLevel(t.start_fuel)}`} />
                 <Field label="Note (optional)" name="note" id="ct-note" maxLength={500} placeholder="e.g. Fuelled at Kenol; tyre pressure low" />
               </ActionForm>
             </Card>

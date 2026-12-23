@@ -35,13 +35,16 @@ export type TripRow = {
   decided_by: string | null; decided_by_name: string | null; decided_at: Date | null; decision_note: string | null;
   started_at: Date | null; start_odometer: number | null; ended_at: Date | null; end_odometer: number | null;
   distance_km: number | null; completion_note: string | null; cancelled_at: Date | null;
+  start_fuel: number | null; end_fuel: number | null;
+  signed_off_by: string | null; signed_off_by_name: string | null; signed_off_at: Date | null; signoff_note: string | null;
 };
 
 /**
  * Trips in view: those of units in scope (the vehicle's or the asking department's), those this
  * person approves, and always their own requests. `mine` limits the list to their own.
  */
-export async function listTrips(tx: Tx, p: Principal, opts: { status?: string[]; id?: string; vehicleId?: string; from?: string; to?: string; limit?: number; mine?: boolean } = {}) {
+/** `from` and `to` are diocese calendar dates: the day the vehicle left, or is booked to leave. */
+export async function listTrips(tx: Tx, p: Principal, opts: { status?: string[]; id?: string; vehicleId?: string; from?: string; to?: string; limit?: number; mine?: boolean; unsigned?: boolean } = {}) {
   const s = opts.mine ? { all: false, units: [] as string[] } : scope(p, "fleet.trip.view");
   const hod = opts.mine ? { all: false, units: [] as string[] } : scope(p, "fleet.trip.verify");
   const transport = opts.mine ? { all: false, units: [] as string[] } : scope(p, "fleet.trip.approve");
@@ -51,18 +54,21 @@ export async function listTrips(tx: Tx, p: Principal, opts: { status?: string[];
            t.hod_decided_at, t.hod_note, t.driver_id, trim(coalesce(dp.title || ' ', '') || dp.full_name) AS driver,
            t.purpose, t.destination, t.passengers, t.depart_at, t.return_at, t.requested_by, ru.display_name AS requested_by_name,
            t.requested_at, t.decided_by, du.display_name AS decided_by_name, t.decided_at, t.decision_note, t.started_at, t.start_odometer,
-           t.ended_at, t.end_odometer, t.distance_km, t.completion_note, t.cancelled_at
+           t.ended_at, t.end_odometer, t.distance_km, t.completion_note, t.cancelled_at,
+           t.start_fuel, t.end_fuel, t.signed_off_by, su.display_name AS signed_off_by_name, t.signed_off_at, t.signoff_note
       FROM trips t JOIN vehicles v ON v.id = t.vehicle_id JOIN org_units ou ON ou.id = t.org_unit_id
       JOIN org_units qu ON qu.id = t.requesting_unit_id LEFT JOIN users hu ON hu.id = t.hod_decided_by
       LEFT JOIN drivers d ON d.id = t.driver_id LEFT JOIN persons dp ON dp.id = d.person_id
       LEFT JOIN users ru ON ru.id = t.requested_by LEFT JOIN users du ON du.id = t.decided_by
+      LEFT JOIN users su ON su.id = t.signed_off_by
      WHERE (t.requested_by = ${p.userId} OR ${s.all} OR ${hod.all} OR ${transport.all} OR t.org_unit_id = ANY(${s.units}::uuid[])
             OR t.requesting_unit_id = ANY(${[...s.units, ...hod.units]}::uuid[]) OR t.org_unit_id = ANY(${transport.units}::uuid[]))
        AND (${opts.status ?? null}::text[] IS NULL OR t.status = ANY(${opts.status ?? null}::text[]))
        AND (${opts.id ?? null}::uuid IS NULL OR t.id = ${opts.id ?? null}::uuid)
        AND (${opts.vehicleId ?? null}::uuid IS NULL OR t.vehicle_id = ${opts.vehicleId ?? null}::uuid)
-       AND (${opts.from ?? null}::date IS NULL OR t.depart_at >= ${opts.from ?? null}::date)
-       AND (${opts.to ?? null}::date IS NULL OR t.depart_at < ${opts.to ?? null}::date + 1)
+       AND (${opts.from ?? null}::date IS NULL OR (coalesce(t.started_at, t.depart_at) AT TIME ZONE (SELECT timezone FROM tenant_settings WHERE tenant_id = app_tenant_id()))::date >= ${opts.from ?? null}::date)
+       AND (${opts.to ?? null}::date IS NULL OR (coalesce(t.started_at, t.depart_at) AT TIME ZONE (SELECT timezone FROM tenant_settings WHERE tenant_id = app_tenant_id()))::date <= ${opts.to ?? null}::date)
+       AND (${!opts.unsigned} OR (t.status = 'completed' AND t.end_fuel IS NOT NULL AND t.signed_off_at IS NULL))
      ORDER BY t.depart_at DESC LIMIT ${opts.limit ?? 200}`;
 }
 

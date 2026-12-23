@@ -14,6 +14,7 @@ import { bpToPercent } from "@/lib/settings/guards";
 import { ActionForm } from "@/components/ActionForm";
 import { Badge, Card, Field, NoAccess, SectionIntro, Stat, Table, Td, btnDanger, btnMint, fmtDate, inputCls, labelCls } from "@/components/ui";
 import { cancelPolicy, decideRate, draftRate, recordPolicy, reportClaim, withdrawRate } from "../insurance-actions";
+import { premiumRows } from "@/lib/fleet/premiums";
 import { ctxTx } from "./Fleet";
 import { Select, opts, toMoneyInput } from "./fields";
 
@@ -51,12 +52,12 @@ function addYear(iso: string) {
 export async function OverviewSection() {
   const { ctx, run, today } = await ctxTx();
   if (!can(ctx.principal, "fleet.insurance.view")) return <NoAccess />;
-  const { vehicles, openClaims } = await run(async (tx) => {
+  const { vehicles, openClaims, owing } = await run(async (tx) => {
     const vehicles = (await insuranceScope(tx, ctx, today)).filter((v) => !["disposed", "written_off"].includes(v.status));
     const openClaims = await tx<{ n: number; exposure: string | null }[]>`
       SELECT count(*)::int AS n, sum(coalesce(offer_minor, assessed_minor, estimate_minor))::text AS exposure FROM insurance_claims
        WHERE vehicle_id = ANY(${vehicles.map((v) => v.id)}::uuid[]) AND status NOT IN ('settled','rejected','withdrawn')`;
-    return { vehicles, openClaims: openClaims[0] };
+    return { vehicles, openClaims: openClaims[0], owing: (await premiumRows(tx, vehicles.map((v) => v.id), today)).reduce((a, r) => a + r.balance, 0n) };
   });
   const by = (s: string) => vehicles.filter((v) => v.cover === s);
   const lapsed = [...by("expired"), ...by("uninsured")];
@@ -68,12 +69,12 @@ export async function OverviewSection() {
 
   return (
     <div className="space-y-5">
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-5">
         <Stat label="Insured" value={by("insured").length + by("expiring").length} hint={`of ${vehicles.length} vehicles in use`} />
         <Stat label="Renew in 30 days" value={by("expiring").length} />
         <Stat label="Not covered" value={lapsed.length} hint="Expired or no policy" />
         <Stat label="Open claims" value={openClaims?.n ?? 0} hint={openClaims?.exposure ? `${kes(openClaims.exposure)} claimed` : undefined} />
-        <Stat label="Premiums in force" value={kes(premium).replace("KES ", "")} hint="KES, current policies" />
+        <Stat label="Premiums owing" value={kes(owing).replace("KES ", "")} hint={`KES, of ${kes(premium).replace("KES ", "")} on current cover`} />
       </div>
       {lapsed.length > 0 && (
         <div role="alert" className="flex items-start gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
@@ -154,6 +155,7 @@ function PolicyFields({ vehicles, defaults, idp }: {
       <Field label="Excess (KES)" name="excess" id={`${idp}ex`} defaultValue={d.excess} inputMode="decimal" />
       <Field label="Start" name="startDate" id={`${idp}st`} type="date" required defaultValue={d.start} />
       <Field label="End" name="endDate" id={`${idp}en`} type="date" required defaultValue={d.end} />
+      <Field label="Premium due by" name="premiumDueOn" id={`${idp}due`} type="date" defaultValue={d.start} hint="When the insurer expects payment." />
       <Field label="Certificate number" name="certificateNumber" id={`${idp}cert`} hint="Digital certificate (DMVIC) number." />
       <fieldset className="md:col-span-2 xl:col-span-3">
         <legend className={labelCls}>Extensions bought</legend>

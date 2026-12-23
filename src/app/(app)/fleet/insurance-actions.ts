@@ -6,7 +6,9 @@ import { UserError } from "@/lib/actions-util";
 import { audit } from "@/lib/audit/log";
 import { assertCan, assertNotMaker } from "@/lib/rbac/authz";
 import { parseMoneyToMinor, parsePercentToBp } from "@/lib/settings/guards";
-import { CLAIM_DOCUMENTS, CLAIM_STATUS, CLAIM_TRANSITIONS, COVER_LABELS, USAGE_LABELS } from "@/lib/fleet/catalog";
+import { CLAIM_DOCUMENTS, CLAIM_STATUS, CLAIM_TRANSITIONS, COVER_LABELS, USAGE_LABELS, kes } from "@/lib/fleet/catalog";
+import { PAYMENT_METHODS } from "@/lib/fleet/premiums";
+import { todayIn } from "@/lib/fleet/queries";
 import { EXTENSIONS, rateCode, type ExtensionRate, type InsuranceRateParams } from "@/lib/fleet/premium";
 import type { ActionResult } from "@/components/ActionForm";
 import type { Tx } from "@/lib/db";
@@ -47,7 +49,7 @@ export async function recordPolicy(_: ActionResult, form: FormData): Promise<Act
     policyNumber: z.string().trim().min(2, "A policy number is required.").max(60),
     coverType: z.enum(["comprehensive", "tpft", "tpo"]),
     usageClass: z.enum(["private", "commercial", "psv"]),
-    startDate: date, endDate: date,
+    startDate: date, endDate: date, premiumDueOn: date.optional().or(z.literal("").transform(() => undefined)),
     certificateNumber: optText(60),
     renewsPolicyId: z.string().uuid().optional().or(z.literal("").transform(() => undefined)),
     notes: optText(500),
@@ -63,6 +65,8 @@ export async function recordPolicy(_: ActionResult, form: FormData): Promise<Act
     const stamp = amount("Stamp duty", str(form, "stampDuty")) ?? 0n;
     const excess = amount("Excess", str(form, "excess"));
     if (v.endDate <= v.startDate) throw new UserError("A policy must end after it starts.");
+    const due = v.premiumDueOn ?? v.startDate;
+    if (due > v.endDate || (Date.parse(v.startDate) - Date.parse(due)) / 86400_000 > 90) throw new UserError("The premium must be due between 90 days before the cover starts and the day it ends.");
     const veh = await custodianUnit(tx, v.vehicleId);
     if (v.renewsPolicyId) {
       const [prev] = await tx`SELECT 1 FROM insurance_policies WHERE id = ${v.renewsPolicyId} AND vehicle_id = ${v.vehicleId}`;
@@ -71,10 +75,10 @@ export async function recordPolicy(_: ActionResult, form: FormData): Promise<Act
     const [row] = await tx<{ id: string }[]>`
       INSERT INTO insurance_policies (tenant_id, vehicle_id, insurer, broker, policy_number, cover_type, usage_class, sum_insured_minor,
                                       basic_premium_minor, extensions_minor, levies_minor, stamp_duty_minor, excess_minor, extensions,
-                                      start_date, end_date, certificate_number, renews_policy_id, notes, created_by)
+                                      start_date, end_date, premium_due_on, certificate_number, renews_policy_id, notes, created_by)
       VALUES (app_tenant_id(), ${v.vehicleId}, ${v.insurer}, ${v.broker}, ${v.policyNumber}, ${v.coverType}, ${v.usageClass},
               ${sumInsured?.toString() ?? null}, ${basic.toString()}, ${ext.toString()}, ${levies.toString()}, ${stamp.toString()},
-              ${excess?.toString() ?? null}, ${extensions}, ${v.startDate}, ${v.endDate}, ${v.certificateNumber}, ${v.renewsPolicyId ?? null},
+              ${excess?.toString() ?? null}, ${extensions}, ${v.startDate}, ${v.endDate}, ${due}, ${v.certificateNumber}, ${v.renewsPolicyId ?? null},
               ${v.notes}, ${ctx.user.id})
       RETURNING id`;
     await audit(tx, { action: v.renewsPolicyId ? "fleet.insurance.renew" : "fleet.insurance.record", entityType: "insurance_policies",
@@ -97,6 +101,61 @@ export async function cancelPolicy(policyId: string, _: ActionResult, form: Form
     await audit(tx, { action: "fleet.insurance.cancel", entityType: "insurance_policies", entityId: policyId, actorUserId: ctx.user.id,
       details: { cancelled_on: v.cancelledOn, reason: v.reason } });
     return `Policy ${r[0].policy_number} cancelled.`;
+  });
+}
+
+/** The policy with its vehicle's custodian, locked, for a payment. */
+async function payablePolicy(tx: Tx, policyId: string) {
+  const [p] = await tx<{ id: string; policy_number: string; status: string; total: string; paid: string; org_unit_id: string | null }[]>`
+    SELECT p.id, p.policy_number, p.status, p.total_premium_minor::text AS total,
+           coalesce((SELECT sum(x.amount_minor) FROM insurance_payments x WHERE x.policy_id = p.id AND x.voided_at IS NULL), 0)::text AS paid,
+           (SELECT c.org_unit_id FROM vehicle_custodians c WHERE c.vehicle_id = p.vehicle_id AND c.valid_to IS NULL) AS org_unit_id
+      FROM insurance_policies p WHERE p.id = ${policyId} FOR UPDATE OF p`;
+  if (!p) throw new UserError("That policy does not exist.");
+  return p;
+}
+
+/** Record a premium payment already made to the insurer. */
+export async function recordPremiumPayment(policyId: string, _: ActionResult, form: FormData): Promise<ActionResult> {
+  const parsed = z.object({
+    paidOn: date, method: z.enum(Object.keys(PAYMENT_METHODS) as [string, ...string[]]),
+    reference: z.string().trim().min(2, "A reference or receipt number is required.").max(80), notes: optText(300),
+  }).safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check the form." };
+  const v = parsed.data;
+  return fleetAction("fleet.insurance.create", PATHS, async (ctx, tx) => {
+    const amt = amount("Amount", str(form, "amount"), true)!;
+    if (amt <= 0n) throw new UserError("The amount must be more than zero.");
+    if (v.paidOn > todayIn(ctx.tenant.timezone)) throw new UserError("Record a payment once it has been made; the date cannot be in the future.");
+    const p = await payablePolicy(tx, policyId);
+    assertCan(ctx.principal, "fleet.insurance.create", { orgUnitId: p.org_unit_id });
+    if (p.status !== "in_force") throw new UserError("A cancelled policy takes no more payments.");
+    const left = BigInt(p.total) - BigInt(p.paid);
+    if (amt > left) throw new UserError(left === 0n ? "This premium is already paid in full." : `That is more than the balance of ${kes(left)}.`);
+    const [dup] = await tx`SELECT 1 FROM insurance_payments WHERE policy_id = ${policyId} AND method = ${v.method} AND lower(reference) = lower(${v.reference}) AND voided_at IS NULL`;
+    if (dup) throw new UserError(`Reference ${v.reference} is already recorded for this policy.`);
+    const [row] = await tx<{ id: string }[]>`
+      INSERT INTO insurance_payments (tenant_id, policy_id, paid_on, amount_minor, method, reference, notes, created_by)
+      VALUES (app_tenant_id(), ${policyId}, ${v.paidOn}, ${amt.toString()}, ${v.method}, ${v.reference}, ${v.notes}, ${ctx.user.id}) RETURNING id`;
+    await audit(tx, { action: "fleet.insurance.payment", entityType: "insurance_payments", entityId: row.id, actorUserId: ctx.user.id,
+      details: { policy_id: policyId, policy_number: p.policy_number, amount_minor: amt.toString(), method: v.method, reference: v.reference, paid_on: v.paidOn } });
+    return left === amt ? `Payment saved. Policy ${p.policy_number} is paid in full.` : `Payment saved. ${kes(left - amt)} is still owing.`;
+  });
+}
+
+export async function voidPremiumPayment(paymentId: string, _: ActionResult, form: FormData): Promise<ActionResult> {
+  const reason = str(form, "reason").slice(0, 300);
+  if (reason.length < 3) return { error: "Give a reason for voiding it." };
+  return fleetAction("fleet.insurance.create", PATHS, async (ctx, tx) => {
+    const [x] = await tx<{ policy_id: string }[]>`SELECT policy_id FROM insurance_payments WHERE id = ${paymentId}`;
+    if (!x) throw new UserError("That payment does not exist.");
+    const p = await payablePolicy(tx, x.policy_id);
+    assertCan(ctx.principal, "fleet.insurance.create", { orgUnitId: p.org_unit_id });
+    const done = await tx`UPDATE insurance_payments SET voided_at = now(), voided_by = ${ctx.user.id}, void_reason = ${reason}
+                           WHERE id = ${paymentId} AND voided_at IS NULL RETURNING id`;
+    if (!done.length) throw new UserError("That payment is already void.");
+    await audit(tx, { action: "fleet.insurance.payment_void", entityType: "insurance_payments", entityId: paymentId, actorUserId: ctx.user.id, details: { reason } });
+    return "Payment voided. It stays on record with your reason.";
   });
 }
 

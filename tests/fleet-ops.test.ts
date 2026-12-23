@@ -144,7 +144,7 @@ describe("trips in the database", () => {
     await expect(inT(async (tx) => {
       const id = await request(tx, { out: new Date(Date.now() + 60_000).toISOString(), back: day(1, "20"), vehicle: V["KMFA 345C"], driver: D["Joseph Gitau"] });
       await approve(tx, id);
-      await tx`UPDATE trips SET status = 'in_progress', started_at = now() + interval '2 minutes', start_odometer = ${last.reading - 50} WHERE id = ${id}`;
+      await tx`UPDATE trips SET status = 'in_progress', started_at = now() + interval '2 minutes', start_odometer = ${last.reading - 50}, start_fuel = 4 WHERE id = ${id}`;
     })).rejects.toThrow(/Odometer .* is below/);
     const [done] = await inT((tx) => tx<{ id: string }[]>`SELECT id FROM trips WHERE status = 'completed' LIMIT 1`);
     await expect(inT((tx) => tx`UPDATE trips SET destination = 'Edited' WHERE id = ${done.id}`)).rejects.toThrow(/completed trip cannot change/);
