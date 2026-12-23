@@ -28,6 +28,8 @@ export async function odometers(tx: Tx, vehicleIds: string[]) {
 export type TripRow = {
   id: string; number: string; status: string; vehicle_id: string; registration_no: string; make: string; model: string;
   body_type: string | null; seats: number | null; usage_class: string; org_unit_id: string; unit: string;
+  requesting_unit_id: string; requesting_unit: string; hod_decided_by: string | null; hod_decided_by_name: string | null;
+  hod_decided_at: Date | null; hod_note: string | null;
   driver_id: string | null; driver: string | null; purpose: string; destination: string; passengers: number;
   depart_at: Date; return_at: Date; requested_by: string; requested_by_name: string | null; requested_at: Date;
   decided_by: string | null; decided_by_name: string | null; decided_at: Date | null; decision_note: string | null;
@@ -35,19 +37,27 @@ export type TripRow = {
   distance_km: number | null; completion_note: string | null; cancelled_at: Date | null;
 };
 
-export async function listTrips(tx: Tx, p: Principal, opts: { status?: string[]; id?: string; vehicleId?: string; from?: string; to?: string; limit?: number } = {}) {
-  const s = scope(p, "fleet.trip.view");
-  if (s.none) return [] as TripRow[];
+/**
+ * Trips in view: those of units in scope (the vehicle's or the asking department's), those this
+ * person approves, and always their own requests. `mine` limits the list to their own.
+ */
+export async function listTrips(tx: Tx, p: Principal, opts: { status?: string[]; id?: string; vehicleId?: string; from?: string; to?: string; limit?: number; mine?: boolean } = {}) {
+  const s = opts.mine ? { all: false, units: [] as string[] } : scope(p, "fleet.trip.view");
+  const hod = opts.mine ? { all: false, units: [] as string[] } : scope(p, "fleet.trip.verify");
+  const transport = opts.mine ? { all: false, units: [] as string[] } : scope(p, "fleet.trip.approve");
   return tx<TripRow[]>`
     SELECT t.id, t.number, t.status, t.vehicle_id, v.registration_no, v.make, v.model, v.body_type, v.seats, v.usage_class,
-           t.org_unit_id, ou.name AS unit, t.driver_id, trim(coalesce(dp.title || ' ', '') || dp.full_name) AS driver,
+           t.org_unit_id, ou.name AS unit, t.requesting_unit_id, qu.name AS requesting_unit, t.hod_decided_by, hu.display_name AS hod_decided_by_name,
+           t.hod_decided_at, t.hod_note, t.driver_id, trim(coalesce(dp.title || ' ', '') || dp.full_name) AS driver,
            t.purpose, t.destination, t.passengers, t.depart_at, t.return_at, t.requested_by, ru.display_name AS requested_by_name,
            t.requested_at, t.decided_by, du.display_name AS decided_by_name, t.decided_at, t.decision_note, t.started_at, t.start_odometer,
            t.ended_at, t.end_odometer, t.distance_km, t.completion_note, t.cancelled_at
       FROM trips t JOIN vehicles v ON v.id = t.vehicle_id JOIN org_units ou ON ou.id = t.org_unit_id
+      JOIN org_units qu ON qu.id = t.requesting_unit_id LEFT JOIN users hu ON hu.id = t.hod_decided_by
       LEFT JOIN drivers d ON d.id = t.driver_id LEFT JOIN persons dp ON dp.id = d.person_id
       LEFT JOIN users ru ON ru.id = t.requested_by LEFT JOIN users du ON du.id = t.decided_by
-     WHERE (${s.all} OR t.org_unit_id = ANY(${s.units}::uuid[]))
+     WHERE (t.requested_by = ${p.userId} OR ${s.all} OR ${hod.all} OR ${transport.all} OR t.org_unit_id = ANY(${s.units}::uuid[])
+            OR t.requesting_unit_id = ANY(${[...s.units, ...hod.units]}::uuid[]) OR t.org_unit_id = ANY(${transport.units}::uuid[]))
        AND (${opts.status ?? null}::text[] IS NULL OR t.status = ANY(${opts.status ?? null}::text[]))
        AND (${opts.id ?? null}::uuid IS NULL OR t.id = ${opts.id ?? null}::uuid)
        AND (${opts.vehicleId ?? null}::uuid IS NULL OR t.vehicle_id = ${opts.vehicleId ?? null}::uuid)

@@ -44,8 +44,11 @@ async function request(tx: Tx, o: { out: string; back: string; driver?: string; 
             'Test trip', 'Test', ${o.out}, ${o.back}, ${o.by ?? U.fleetSJ}) RETURNING id`;
   return r.id;
 }
-const approve = (tx: Tx, id: string, by = U.priestSJ) =>
+const hodApprove = (tx: Tx, id: string, by = U.priestSJ) =>
+  tx`UPDATE trips SET status = 'hod_approved', hod_decided_by = ${by}, hod_decided_at = now() WHERE id = ${id}`;
+const finalApprove = (tx: Tx, id: string, by = U.fleet) =>
   tx`UPDATE trips SET status = 'approved', decided_by = ${by}, decided_at = now() WHERE id = ${id}`;
+const approve = async (tx: Tx, id: string) => { await hodApprove(tx, id); await finalApprove(tx, id); };
 
 // ---------------------------------------------------------------------------
 describe("rules (pure)", () => {
@@ -84,12 +87,15 @@ describe("rules (pure)", () => {
 });
 
 describe("scope and authority", () => {
-  it("the parish logs and requests; the parish priest approves; the Diocese sees without acting", async () => {
+  it("the parish priest approves first, the transport office last; the Diocese sees without acting", async () => {
     const officer = await principal(U.fleetSJ), priest = await principal(U.priestSJ), dfa = await principal(U.dfa);
     expect(can(officer, "fleet.trip.post", { orgUnitId: units.stJoseph })).toBe(true);
-    expect(can(officer, "fleet.trip.approve", { orgUnitId: units.stJoseph })).toBe(false);
-    expect(can(priest, "fleet.trip.approve", { orgUnitId: units.kambi })).toBe(true);
-    expect(can(priest, "fleet.trip.approve", { orgUnitId: units.holyFamily })).toBe(false);
+    expect(can(officer, "fleet.trip.verify", { orgUnitId: units.stJoseph })).toBe(false);
+    expect(can(officer, "fleet.trip.approve", { orgUnitId: units.stJoseph })).toBe(true);
+    expect(can(priest, "fleet.trip.verify", { orgUnitId: units.kambi })).toBe(true);
+    expect(can(priest, "fleet.trip.verify", { orgUnitId: units.holyFamily })).toBe(false);
+    expect(can(priest, "fleet.trip.approve", { orgUnitId: units.stJoseph })).toBe(false);
+    expect(can(dfa, "fleet.trip.verify", { orgUnitId: units.stJoseph })).toBe(false);
     expect(can(dfa, "fleet.trip.view", { orgUnitId: units.stJoseph })).toBe(true);
     expect(can(dfa, "fleet.trip.approve", { orgUnitId: units.stJoseph })).toBe(false);
     expect(can(dfa, "fleet.fuel.create", { orgUnitId: units.stJoseph })).toBe(false);
@@ -111,8 +117,13 @@ describe("trips in the database", () => {
     await expect(inT(async (tx) => tx`UPDATE trips SET status = 'completed' WHERE id = ${await request(tx, { out: day(41), back: day(41, "12") })}`))
       .rejects.toThrow(/cannot go from requested to completed/);
   });
-  it("whoever requested a trip cannot approve it", async () => {
-    await expect(inT(async (tx) => approve(tx, await request(tx, { out: day(42), back: day(42, "12") }), U.fleetSJ))).rejects.toThrow(/trips_maker_checker/);
+  it("needs two approvals by two people, neither of them the requester", async () => {
+    const ask = (tx: Tx) => request(tx, { out: day(42), back: day(42, "12") });
+    await expect(inT(async (tx) => hodApprove(tx, await ask(tx), U.fleetSJ))).rejects.toThrow(/trips_hod_not_requester/);
+    await expect(inT(async (tx) => finalApprove(tx, await ask(tx)))).rejects.toThrow(/cannot go from requested to approved/);
+    await expect(inT(async (tx) => { const id = await ask(tx); await hodApprove(tx, id); await finalApprove(tx, id, U.priestSJ); })).rejects.toThrow(/trips_two_approvers/);
+    await expect(inT(async (tx) => { const id = await ask(tx); await hodApprove(tx, id); await finalApprove(tx, id, U.fleetSJ); })).rejects.toThrow(/trips_maker_checker/);
+    await expect(inT(async (tx) => tx`UPDATE trips SET status = 'hod_approved' WHERE id = ${await ask(tx)}`)).rejects.toThrow(/first approver/);
   });
   it("never books a vehicle or a driver twice for overlapping times", async () => {
     await expect(inT(async (tx) => {

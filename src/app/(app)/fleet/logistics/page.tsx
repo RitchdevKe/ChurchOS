@@ -1,7 +1,7 @@
 import { FeaturePage } from "@/components/FeaturePage";
 import { DriversSection, RequestsSection, TripLogSection } from "../_sections/Logistics";
 
-export const metadata = { title: "Trips & logistics · Fleet" };
+export const metadata = { title: "Trips & drivers · Fleet" };
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ tab?: string; from?: string; to?: string }> }) {
   const { tab, from, to } = await searchParams;

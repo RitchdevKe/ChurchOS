@@ -23,6 +23,8 @@ export type Principal = {
   tenantId: string;
   grants: Grant[];
   requiresMfa: boolean;
+  /** Two-step verification is switched on for the diocese (Settings > Roles > Security). */
+  mfaEnabled: boolean;
 };
 
 export type Target = { orgUnitId?: string | null; financialEntityId?: string | null };
@@ -87,6 +89,7 @@ export async function loadPrincipal(tx: Tx, tenantId: string, userId: string): P
   return {
     userId,
     tenantId,
+    mfaEnabled: settings?.mfa_required_for_privileged ?? true,
     requiresMfa: (settings?.mfa_required_for_privileged ?? true) && rows.some((r) => r.requires_mfa),
     grants: rows.map((r) => ({
       permission: r.permission_code,

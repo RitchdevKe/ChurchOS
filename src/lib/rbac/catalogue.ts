@@ -105,8 +105,9 @@ export const PERMISSIONS: PermDef[] = [
   p("fleet.claim.create", "Report insurance claims and record their progress"),
   p("fleet.claim.approve", "Accept an insurer's settlement offer (not the reporter)"),
   p("fleet.trip.view", "View trip requests and the trip log"),
-  p("fleet.trip.create", "Request trips for vehicles your unit holds"),
-  p("fleet.trip.approve", "Approve or reject trip requests (not your own)"),
+  p("fleet.trip.create", "Request a vehicle for your unit"),
+  p("fleet.trip.verify", "First approval of vehicle requests, as head of the requesting department (not your own)"),
+  p("fleet.trip.approve", "Final approval of vehicle requests, as the transport office (not your own)"),
   p("fleet.trip.post", "Start and complete trips (odometer readings)"),
   p("fleet.driver.view", "View drivers and their licences"),
   p("fleet.driver.create", "Register drivers and record licences"),
@@ -169,7 +170,7 @@ export const ROLES: RoleDef[] = [
     code: "vicar_general", name: "Vicar General / delegated authority",
     description: "Delegated diocesan governance and approvals within documented authority.",
     requiresMfa: true,
-    permissions: [...ALL_VIEW, "expenditure.request.approve", "fleet.trip.approve", "welfare.study.view"],
+    permissions: [...ALL_VIEW, "expenditure.request.approve", "fleet.trip.create", "fleet.trip.verify", "welfare.study.view"],
   },
   {
     code: "diocesan_financial_administrator", name: "Diocesan Financial Administrator",
@@ -216,8 +217,8 @@ export const ROLES: RoleDef[] = [
       "expenditure.request.view", "expenditure.request.approve", "accounting.journal.view", "accounting.journal.approve",
       "accounting.period.view", "reports.report.view",
       "fleet.vehicle.view", "fleet.insurance.view", "fleet.claim.create", "assets.register.view",
-      // Approves the parish's trip requests (maker-checker: not their own).
-      "fleet.trip.view", "fleet.trip.create", "fleet.trip.approve", "fleet.driver.view", "fleet.upkeep.view",
+      // First approval of the parish's vehicle requests (not their own); the transport office approves last.
+      "fleet.trip.view", "fleet.trip.create", "fleet.trip.verify", "fleet.driver.view", "fleet.upkeep.view",
       // Sees the parish's registered records and people (steward of most of them).
       "registration.registry.view", "registration.person.view",
       // Approves leases of parish vehicles and of the parish associations' vehicles.
@@ -264,6 +265,8 @@ export const ROLES: RoleDef[] = [
     requiresMfa: true,
     permissions: ["dashboard.dashboard.view", "operations.asset.view", "fleet.vehicle.view", "fleet.tracking.view",
       "fleet.insurance.view", "fleet.claim.create", "fleet.trip.view", "fleet.trip.create", "fleet.trip.post", "fleet.driver.view",
+      // The parish's transport office: final approval, never of their own request.
+      "fleet.trip.approve",
       "fleet.driver.create", "fleet.upkeep.view", "fleet.fuel.create", "fleet.service.create", "fleet.compliance.create",
       // Registers drivers and custodians as people first (register once).
       "registration.registry.view", "registration.person.view", "registration.person.create",
@@ -309,6 +312,40 @@ export const ROLES: RoleDef[] = [
     // Scoped to the institution's reporting unit; aggregate indicators only.
     permissions: ["dashboard.dashboard.view", "operations.asset.view", "assets.register.view", "assets.compliance.create",
       "assets.indicator.create"],
+  },
+  {
+    code: "head_of_department", name: "Head of Department (HOD)",
+    description: "First approval of the department's requests.",
+    requiresMfa: true,
+    permissions: ["dashboard.dashboard.view", "fleet.trip.view", "fleet.trip.create", "fleet.trip.verify", "fleet.vehicle.view"],
+  },
+  {
+    code: "assistant_manager", name: "Assistant Manager",
+    description: "Oversight of diocesan operations and first approval of requests. No financial approvals.",
+    requiresMfa: true,
+    // ASSUMPTION: the Diocese has still to define this office's powers.
+    permissions: ["dashboard.dashboard.view", "registration.org_unit.view", "fleet.vehicle.view", "fleet.insurance.view",
+      "fleet.trip.view", "fleet.trip.create", "fleet.trip.verify", "fleet.driver.view", "fleet.upkeep.view",
+      "finance.budget.view", "expenditure.request.view"],
+  },
+  {
+    code: "secretariat_officer", name: "Secretariat Officer",
+    description: "Runs the secretariat's day-to-day requests and sees the people and vehicles registers.",
+    requiresMfa: true,
+    permissions: ["dashboard.dashboard.view", "registration.org_unit.view", "registration.person.view", "fleet.vehicle.view",
+      "fleet.trip.view", "fleet.trip.create"],
+  },
+  {
+    code: "priest", name: "Priest",
+    description: "A priest in a parish, presbytery or office: requests vehicles and follows their own requests.",
+    requiresMfa: false,
+    permissions: ["dashboard.dashboard.view", "fleet.trip.create"],
+  },
+  {
+    code: "department_staff", name: "Department staff (initiator)",
+    description: "Starts requests for their department. Approves nothing.",
+    requiresMfa: false,
+    permissions: ["dashboard.dashboard.view", "fleet.trip.create"],
   },
   {
     code: "auditor", name: "Internal / External Auditor",

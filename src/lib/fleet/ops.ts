@@ -7,7 +7,8 @@ import { daysBetween } from "@/lib/fleet/catalog";
 type Tone = "mint" | "ocean" | "amber" | "grey";
 
 export const TRIP_STATUS: Record<string, { label: string; tone: Tone }> = {
-  requested: { label: "Awaiting approval", tone: "ocean" },
+  requested: { label: "Waiting for HOD", tone: "ocean" },
+  hod_approved: { label: "Waiting for transport", tone: "ocean" },
   approved: { label: "Approved", tone: "mint" },
   rejected: { label: "Rejected", tone: "grey" },
   in_progress: { label: "On the road", tone: "amber" },

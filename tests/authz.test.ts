@@ -47,8 +47,17 @@ describe("parish scope", () => {
   it("after a transfer, the new parish covers the outstation", () => {
     expect(can(P.finHF, "finance.collection.verify", { orgUnitId: u().mto })).toBe(true);
   });
-  it("privileged parish role requires MFA", () => {
-    expect(P.finSJ.requiresMfa).toBe(true);
+  it("two-step verification is off by default, and switching it on covers the privileged roles only", async () => {
+    expect(P.finSJ.requiresMfa).toBe(false);
+    const T = data.tenants.mwangaza.id;
+    const [fin, kambi] = await withTenant({ tenantId: T }, async (tx) => {
+      await tx`UPDATE tenant_settings SET mfa_required_for_privileged = true`;
+      const both = [await loadPrincipal(tx, T, P.finSJ.userId), await loadPrincipal(tx, T, P.kambi.userId)];
+      await tx`UPDATE tenant_settings SET mfa_required_for_privileged = false`;
+      return both;
+    });
+    expect(fin.requiresMfa).toBe(true);
+    expect(kambi.requiresMfa).toBe(false);
   });
 });
 

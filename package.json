@@ -24,6 +24,7 @@
     "db:seed:custody": "tsx scripts/seed-custody.ts",
     "db:seed:welfare": "tsx scripts/seed-welfare.ts",
     "db:seed:associations": "tsx scripts/seed-associations.ts",
+    "db:seed:departments": "tsx scripts/seed-departments.ts",
     "db:seed:posting": "tsx scripts/seed-posting.ts",
     "diocese:create": "tsx scripts/create-diocese.ts"
   },

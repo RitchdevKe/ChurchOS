@@ -85,6 +85,7 @@ export const TABLE_TRACE: Record<string, Trace> = {
   role_widgets: { via: [["role_id", "roles"]] },
   delegations: { via: [["delegator_user_id", "user"], ["delegate_user_id", "user"]] },
   user_permission_denials: { via: [["user_id", "user"]] },
+  notifications: { via: [["user_id", "user"]] },
   user_invitations: { via: [["user_id", "user"], ["created_by", "user"]] },
 
   // Settings
@@ -129,7 +130,7 @@ export const TABLE_TRACE: Record<string, Trace> = {
   insurance_claims: { via: [["vehicle_id", "vehicle"], ["policy_id", "insurance_policies"]] },
   claim_events: { via: [["claim_id", "insurance_claims"]] },
   driver_licences: { via: [["driver_id", "driver"]] },
-  trips: { via: [["vehicle_id", "vehicle"], ["driver_id", "driver"], ["org_unit_id", "org_unit"], ["requested_by", "user"]] },
+  trips: { via: [["vehicle_id", "vehicle"], ["driver_id", "driver"], ["org_unit_id", "org_unit"], ["requesting_unit_id", "org_unit"], ["requested_by", "user"], ["hod_decided_by", "user"], ["decided_by", "user"]] },
   trip_events: { via: [["trip_id", "trips"]] },
   fuel_entries: { via: [["vehicle_id", "vehicle"], ["org_unit_id", "org_unit"]] },
   service_records: { via: [["vehicle_id", "vehicle"], ["org_unit_id", "org_unit"]] },

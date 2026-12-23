@@ -57,7 +57,7 @@ export function pendingApprovals(tx: Tx, p: Principal) {
     SELECT t.id, 'trip', t.number, o.name, maker.display_name, t.destination, t.requested_at, NULL::text,
            '/fleet/trips/' || t.id
       FROM trips t JOIN org_units o ON o.id = t.org_unit_id LEFT JOIN users maker ON maker.id = t.requested_by
-     WHERE t.status = 'requested' AND (${trips}::uuid[] IS NULL OR t.org_unit_id = ANY(${trips}::uuid[]))
+     WHERE t.status IN ('requested','hod_approved') AND (${trips}::uuid[] IS NULL OR t.org_unit_id = ANY(${trips}::uuid[]))
     UNION ALL
     SELECT w.id, 'welfare', w.number, o.name, maker.display_name,
            CASE w.domain WHEN 'education' THEN 'Education expense' ELSE 'Health expense' END,

@@ -1,38 +1,50 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { BottomNav } from "./BottomNav";
 import { Header } from "./Header";
+import { NoticePopup, useNotices } from "./NoticePopup";
 import { Sidebar } from "./Sidebar";
-import type { NavModule, ShellTenant, ShellUser } from "./types";
+import type { NavModule, ShellCounts, ShellTenant, ShellUser } from "./types";
 
+/**
+ * The frame around every page. Phones get a bottom bar with the few things people do daily and a
+ * slide-over menu for the rest; wide screens get the sidebar. Without `counts` (the dev preview)
+ * the shell does not check for notifications.
+ */
 export function AppShell({
-  nav, user, tenant, signOut, children,
+  nav, user, tenant, signOut, children, counts, canRequest = false,
 }: {
   nav: NavModule[];
   user: ShellUser;
   tenant: ShellTenant;
   signOut: () => Promise<void>;
   children: React.ReactNode;
+  counts?: ShellCounts;
+  canRequest?: boolean;
 }) {
-  const [open, setOpen] = useState(true);
-  // On narrow screens the sidebar overlays the page, so start closed there
-  // (and close it when the window shrinks); the menu button opens it.
+  const [open, setOpen] = useState(false);
+  const [wide, setWide] = useState(true);
+  const { live, popup, dismiss } = useNotices(counts);
+  // The sidebar is open on wide screens; on phones it slides over the page when asked for.
   useEffect(() => {
-    const narrow = window.matchMedia("(max-width: 1023.98px)");
-    if (narrow.matches) setOpen(false);
-    const onChange = (e: MediaQueryListEvent) => setOpen(!e.matches);
-    narrow.addEventListener("change", onChange);
-    return () => narrow.removeEventListener("change", onChange);
+    const query = window.matchMedia("(min-width: 1024px)");
+    const apply = () => { setWide(query.matches); setOpen(query.matches); };
+    apply();
+    query.addEventListener("change", apply);
+    return () => query.removeEventListener("change", apply);
   }, []);
+  const closeOnPhone = () => { if (!wide) setOpen(false); };
   return (
     <div className="min-h-screen">
-      <Header tenant={tenant} user={user} onToggle={() => setOpen((v) => !v)} sidebarOpen={open} />
+      <Header tenant={tenant} user={user} unread={live.unread} onToggle={() => setOpen((v) => !v)} sidebarOpen={open} />
       <div className="flex items-start">
-        <Sidebar nav={nav} user={user} open={open} signOut={signOut} onNavigate={() => {
-          if (typeof window !== "undefined" && window.innerWidth < 1024) setOpen(false);
-        }} />
-        <main className="min-w-0 flex-1 px-4 pb-6 pt-5 sm:px-6">{children}</main>
+        {open && !wide && <button type="button" aria-label="Close menu" onClick={closeOnPhone} className="fixed inset-0 z-10 bg-ocean-950/50" />}
+        <Sidebar nav={nav} user={user} open={open} signOut={signOut} onNavigate={closeOnPhone} counts={live} canRequest={canRequest} />
+        <main className="min-w-0 flex-1 px-4 pb-28 pt-4 sm:px-6 sm:pt-5 lg:pb-6">{children}</main>
       </div>
+      <BottomNav waiting={live.waiting} canRequest={canRequest} menuOpen={open && !wide} onMenu={() => setOpen((v) => !v)} onNavigate={closeOnPhone} />
+      {popup && <NoticePopup notice={popup} onLater={dismiss} />}
     </div>
   );
 }

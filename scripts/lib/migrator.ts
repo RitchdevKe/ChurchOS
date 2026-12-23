@@ -12,8 +12,10 @@ function quoteLiteral(s: string) {
 /**
  * Create the target database and the app role if they do not exist (connects to `postgres`).
  * Both belong to the whole server, so a lock keeps parallel runs (test shards) from colliding.
+ * A reset happens under the same lock: dropping the schema locks every table in it, and several
+ * drops at once exhaust the server's shared lock table ("out of shared memory").
  */
-async function ensureDatabase(adminUrl: string, appPassword: string) {
+async function ensureDatabase(adminUrl: string, appPassword: string, reset: boolean) {
   const url = new URL(adminUrl);
   const dbName = decodeURIComponent(url.pathname.replace(/^\//, ""));
   if (!/^[a-z0-9_]+$/.test(dbName)) throw new Error(`Unsafe database name: ${dbName}`);
@@ -30,6 +32,14 @@ async function ensureDatabase(adminUrl: string, appPassword: string) {
     } else {
       await sql.unsafe(`ALTER ROLE ${APP_ROLE} LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD ${quoteLiteral(appPassword)}`);
     }
+    if (reset) {
+      const target = postgres(adminUrl, { max: 1, onnotice: () => {} });
+      try {
+        await target.unsafe(`DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;`);
+      } finally {
+        await target.end();
+      }
+    }
   } finally {
     await sql.end();
   }
@@ -40,14 +50,10 @@ export async function migrate(opts: { adminUrl: string; appPassword: string; res
   if (!opts.appPassword || opts.appPassword.length < 12) {
     throw new Error("APP_DB_PASSWORD must be set and at least 12 characters");
   }
-  await ensureDatabase(opts.adminUrl, opts.appPassword);
+  if (opts.reset) log("Resetting schema public ...");
+  await ensureDatabase(opts.adminUrl, opts.appPassword, opts.reset ?? false);
   const sql = postgres(opts.adminUrl, { max: 1, onnotice: () => {} });
   try {
-    if (opts.reset) {
-      log("Resetting schema public ...");
-      await sql.unsafe(`DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;`);
-    }
-
     await sql`CREATE TABLE IF NOT EXISTS schema_migrations (
       name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())`;
     const applied = new Set((await sql`SELECT name FROM schema_migrations`).map((r) => r.name as string));

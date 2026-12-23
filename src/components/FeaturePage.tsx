@@ -35,12 +35,12 @@ export function FeaturePage({
     ? navigationInSection.includes(active.slug) : active.slug === navigationInSection);
   const extra = Object.entries(keep ?? {}).filter(([, v]) => v).map(([k, v]) => `&${k}=${encodeURIComponent(v!)}`).join("");
   const navigation = s.features.length > 1 && (
-        <nav aria-label={`${s.label} features`} className="mb-5 flex flex-wrap gap-1 rounded-2xl border-2 border-ocean/20 bg-white p-1.5">
+        <nav aria-label={`${s.label} features`} className="mb-5 flex gap-1 overflow-x-auto rounded-2xl sm:flex-wrap border-2 border-ocean/20 bg-white p-1.5">
           {s.features.map((x) => {
             const current = x.slug === active.slug;
             return (
               <Link key={x.slug} href={`${base}?tab=${x.slug}${extra}`} aria-current={current ? "page" : undefined}
-                className={`flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-bold transition
+                className={`flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2.5 text-sm font-bold transition sm:py-2
                   ${current ? "bg-ocean text-white" : "text-ocean/80 hover:bg-ice"}`}>
                 {current && <span className="h-1.5 w-1.5 rounded-full bg-mint" />}
                 {x.label}
@@ -62,13 +62,13 @@ export function FeaturePage({
         </>
       ) : (
         <>
-          <header className="relative mb-5 overflow-hidden rounded-2xl border-2 border-ocean bg-gradient-to-br from-ocean-900 via-ocean to-ocean-700 px-6 py-5 text-white shadow-md shadow-ocean/20">
+          <header className="relative mb-5 overflow-hidden rounded-2xl border-2 border-ocean bg-gradient-to-br from-ocean-900 via-ocean to-ocean-700 px-4 py-4 sm:px-6 sm:py-5 text-white shadow-md shadow-ocean/20">
             <span aria-hidden className="pointer-events-none absolute -right-10 -top-16 h-48 w-48 rounded-full bg-mint/15 blur-2xl" />
             <nav aria-label="Breadcrumb" className="text-xs font-extrabold uppercase tracking-[0.18em] text-mint">
               {m.label} <span className="mx-1 text-ice/50">›</span> {s.label}
             </nav>
             <h1 className="mt-1 text-2xl font-black tracking-tight">{s.label}</h1>
-            {s.blurb && <p className="mt-1 max-w-3xl text-sm text-ice/85">{s.blurb}</p>}
+            {s.blurb && <p className="mt-1 hidden max-w-3xl sm:block text-sm text-ice/85">{s.blurb}</p>}
           </header>
           {navigation}
         </>

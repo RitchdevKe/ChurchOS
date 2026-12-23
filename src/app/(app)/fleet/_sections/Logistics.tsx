@@ -2,10 +2,11 @@ import Link from "next/link";
 import { can, scopeFor } from "@/lib/rbac/authz";
 import { loadVehicles, custodyUnits, personsList } from "@/lib/fleet/queries";
 import { listDrivers, listTrips, licenceHistory } from "@/lib/fleet/ops-queries";
-import { EXPIRY_STATE, LICENCE_CLASSES, TRIP_STATUS, classesFor, expiryState, isoToLocal, licenceCovers } from "@/lib/fleet/ops";
+import { tripDecision } from "@/lib/fleet/booking";
+import { EXPIRY_STATE, LICENCE_CLASSES, TRIP_STATUS, classesFor, expiryState, licenceCovers } from "@/lib/fleet/ops";
 import { ActionForm, type ActionResult } from "@/components/ActionForm";
-import { Badge, Card, Field, NoAccess, SectionIntro, Stat, Table, Td, btnGhost, fmtDate, fmtDateTime, inputCls, labelCls } from "@/components/ui";
-import { addLicence, registerDriver, requestTrip, setDriverStatus, voidRecord } from "../ops-actions";
+import { Badge, Card, Field, NoAccess, SectionIntro, Stat, Table, Td, btnGhost, btnPrimary, fmtDate, fmtDateTime, inputCls, labelCls } from "@/components/ui";
+import { addLicence, registerDriver, setDriverStatus, voidRecord } from "../ops-actions";
 import { ctxTx } from "./Fleet";
 import { Select, opts } from "./fields";
 
@@ -29,29 +30,26 @@ export function VoidControl({ action, label = "Void" }: { action: (p: ActionResu
 
 // ---------------------------------------------------------------------------
 export async function RequestsSection() {
-  const { ctx, run, today } = await ctxTx();
+  const { ctx, run } = await ctxTx();
   const p = ctx.principal;
   if (!can(p, "fleet.trip.view")) return <NoAccess />;
   const tz = ctx.tenant.timezone;
   const canRequest = can(p, "fleet.trip.create");
-  const { open, recent, vehicles, drivers } = await run(async (tx) => ({
-    open: await listTrips(tx, p, { status: ["requested", "approved", "in_progress"] }),
+  const { open, recent } = await run(async (tx) => ({
+    open: await listTrips(tx, p, { status: ["requested", "hod_approved", "approved", "in_progress"] }),
     recent: await listTrips(tx, p, { status: ["completed", "rejected", "cancelled"], limit: 15 }),
-    vehicles: canRequest ? (await loadVehicles(tx, p, today, { permission: "fleet.trip.create" })).filter((v) => v.status === "active") : [],
-    drivers: canRequest ? (await listDrivers(tx, p)).filter((d) => d.status === "active") : [],
   }));
-  const awaiting = open.filter((t) => t.status === "requested");
-  const mineToApprove = awaiting.filter((t) => t.requested_by !== ctx.user.id && can(p, "fleet.trip.approve", { orgUnitId: t.org_unit_id }));
-  const tomorrow = isoToLocal(new Date(Date.now() + 86400_000), tz).slice(0, 10);
+  const mineToApprove = open.filter((t) => tripDecision(p, t));
 
   return (
     <div className="space-y-5">
-      <SectionIntro text="Ask for a vehicle for a trip; another authorised person approves it. Approval checks that the driver holds a valid licence of the right class, that the vehicle is insured (and inspected where required) for the whole trip, and that neither the vehicle nor the driver is already booked." />
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat label="Awaiting approval" value={awaiting.length} hint={mineToApprove.length ? `${mineToApprove.length} for you to decide` : undefined} />
+      <SectionIntro text="Ask for a vehicle; the head of your department approves first, then the transport office. The final approval checks that the driver holds a valid licence of the right class, that the vehicle is insured (and inspected where required) for the whole trip, and that neither the vehicle nor the driver is already booked."
+        actions={canRequest ? <Link href="/requests/vehicle" className={btnPrimary}>Request a vehicle</Link> : undefined} />
+      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+        <Stat label="Waiting for HOD" value={open.filter((t) => t.status === "requested").length} />
+        <Stat label="Waiting for transport" value={open.filter((t) => t.status === "hod_approved").length} hint={mineToApprove.length ? `${mineToApprove.length} for you to decide` : undefined} />
         <Stat label="Approved, not started" value={open.filter((t) => t.status === "approved").length} />
         <Stat label="On the road" value={open.filter((t) => t.status === "in_progress").length} />
-        <Stat label="Vehicles you can book" value={vehicles.length} />
       </div>
       <Card title="Open trips">
         <Table head={["Trip", "Vehicle", "Driver", "Where and why", "Out", "Back", "Requested by", "Status"]} empty="No open trips.">
@@ -69,24 +67,6 @@ export async function RequestsSection() {
           ))}
         </Table>
       </Card>
-      {canRequest && (
-        <Card title="Request a trip">
-          {vehicles.length === 0 ? <p className="text-sm text-ink/70">No vehicle in use is held by a unit you can book for.</p> : (
-            <ActionForm action={requestTrip} submitLabel="Request trip" className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-              <Select label="Vehicle" name="vehicleId" required placeholder="Choose..." id="rq-vehicle"
-                options={vehicles.map((v) => ({ value: v.id, label: `${v.registration_no} · ${v.make} ${v.model} (${v.custodian_unit})` }))} />
-              <Select label="Driver" name="driverId" placeholder="Approver assigns" id="rq-driver" hint="Only drivers with a current licence are listed."
-                options={drivers.filter((d) => expiryState(today, d.expires_on) !== "expired" && d.expires_on)
-                  .map((d) => ({ value: d.id, label: `${d.name} (${(d.classes ?? []).join(", ")})` }))} />
-              <Field label="Departure" name="departAt" id="rq-depart" type="datetime-local" required defaultValue={`${tomorrow}T08:00`} />
-              <Field label="Return" name="returnAt" id="rq-return" type="datetime-local" required defaultValue={`${tomorrow}T17:00`} />
-              <Field label="Destination" name="destination" id="rq-dest" required placeholder="e.g. Kenol outstation, Thika" />
-              <Field label="Purpose" name="purpose" id="rq-purpose" required placeholder="e.g. Sick calls and Mass at Kambi" className="md:col-span-2" />
-              <Field label="Passengers" name="passengers" id="rq-pax" inputMode="numeric" defaultValue="0" />
-            </ActionForm>
-          )}
-        </Card>
-      )}
       <Card title="Recently closed">
         <Table head={["Trip", "Vehicle", "Destination", "Out", "Distance", "Status"]} empty="Nothing yet.">
           {recent.map((t) => (

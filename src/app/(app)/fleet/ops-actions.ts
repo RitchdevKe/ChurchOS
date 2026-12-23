@@ -2,7 +2,8 @@
 
 import { z } from "zod";
 import { settingsAction } from "@/lib/settings/run";
-import { UserError } from "@/lib/actions-util";
+import { unstable_rethrow } from "next/navigation";
+import { UserError, toResult } from "@/lib/actions-util";
 import { audit } from "@/lib/audit/log";
 import { assertCan, can } from "@/lib/rbac/authz";
 import { parseMoneyToMinor } from "@/lib/settings/guards";
@@ -13,10 +14,12 @@ import {
   COMPLIANCE_KINDS, LICENCE_CLASSES, PAYMENT_METHODS, REQUIRED_COMPLIANCE, SERVICE_KINDS, addMonths, classesFor, dateIn,
   licenceCovers, localToIso,
 } from "@/lib/fleet/ops";
-import { UNALLOCATED_REASONS } from "@/lib/fleet/catalog";
-import type { AppContext } from "@/lib/auth/session";
+import { STAGE_PERMISSION, bookableVehicles, tripDecision, type BookableVehicle, type TripStage } from "@/lib/fleet/booking";
+import { nearestHolders, notify, resolveNotices } from "@/lib/notifications";
+import { emailNotices } from "@/lib/notification-mail";
+import { requireContext, type AppContext } from "@/lib/auth/session";
 import type { ActionResult } from "@/components/ActionForm";
-import type { Tx } from "@/lib/db";
+import { withTenant, type Tx } from "@/lib/db";
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "A valid date is required.");
 const optText = (max: number) => z.string().trim().max(max).default("").transform((s) => s || null);
@@ -36,7 +39,8 @@ function translate(e: unknown): unknown {
   if (/trips_vehicle_overlap/.test(msg)) return new UserError("The vehicle is already booked for part of that time.");
   if (/trips_driver_overlap/.test(msg)) return new UserError("The driver is already booked for part of that time.");
   if (/leased out then/.test(msg)) return new UserError(`${msg}. Choose other dates or another vehicle.`);
-  if (/trips_maker_checker/.test(msg)) return new UserError("You requested this trip, so another person must approve it.");
+  if (/trips_two_approvers/.test(msg)) return new UserError("You gave the first approval, so another person must give the final one.");
+  if (/trips_maker_checker|trips_hod_not_requester/.test(msg)) return new UserError("You requested this trip, so another person must approve it.");
   return e;
 }
 function run(permission: string, paths: string[], fn: (ctx: AppContext, tx: Tx) => Promise<string>): Promise<ActionResult> {
@@ -75,9 +79,10 @@ async function tripEvent(tx: Tx, tripId: string, from: string | null, to: string
   await tx`INSERT INTO trip_events (tenant_id, trip_id, from_status, to_status, note, actor_user_id) VALUES (app_tenant_id(), ${tripId}, ${from}, ${to}, ${note}, ${actor})`;
 }
 type TripCore = { id: string; number: string; status: string; vehicle_id: string; driver_id: string | null; org_unit_id: string;
+  requesting_unit_id: string; hod_decided_by: string | null;
   depart_at: Date; return_at: Date; requested_by: string; start_odometer: number | null; started_at: Date | null };
 async function lockTrip(tx: Tx, id: string) {
-  const [t] = await tx<TripCore[]>`SELECT id, number, status, vehicle_id, driver_id, org_unit_id, depart_at, return_at, requested_by,
+  const [t] = await tx<TripCore[]>`SELECT id, number, status, vehicle_id, driver_id, org_unit_id, requesting_unit_id, hod_decided_by, depart_at, return_at, requested_by,
     start_odometer, started_at FROM trips WHERE id = ${id} FOR UPDATE`;
   if (!t) throw new UserError("That trip does not exist.");
   return t;
@@ -97,53 +102,110 @@ async function checkDriver(tx: Tx, ctx: AppContext, driverId: string, v: Veh) {
     throw new UserError(`${d.name}'s licence does not cover ${v.registration_no} (needs class ${classesFor(v.body_type, v.seats).join(" or ")}).`);
 }
 
+const BOOKING = [...LOGISTICS, "/home", "/requests", "/approvals"];
+const isUuid = (v: FormDataEntryValue | null) => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v);
+
+/** Tell the next approver, or say plainly when nobody can approve. */
+async function askApprovers(tx: Tx, stage: TripStage, t: { id: string; number: string; org_unit_id: string; requesting_unit_id: string }, exclude: string[]) {
+  const unit = stage === "hod" ? t.requesting_unit_id : t.org_unit_id;
+  const users = await nearestHolders(tx, STAGE_PERMISSION[stage], unit, exclude);
+  return notify(tx, users, { title: `Vehicle request ${t.number} needs your approval`, needsAction: true,
+    body: stage === "hod" ? "First approval, as head of department." : "Approved by the head of department. Final approval, as the transport office.",
+    href: `/fleet/trips/${t.id}`, entityType: "trips", entityId: t.id });
+}
+
+function bookingTimes(ctx: AppContext, departAt: string, returnAt: string) {
+  const tz = ctx.tenant.timezone;
+  const depart = localToIso(departAt, tz), ret = localToIso(returnAt, tz);
+  if (!depart || !ret) throw new UserError("Check the departure and return times.");
+  if (ret <= depart) throw new UserError("The return must be after the departure.");
+  if (new Date(ret).getTime() > new Date(depart).getTime() + 31 * 86400_000) throw new UserError("A trip can last at most 31 days.");
+  if (new Date(depart).getTime() < Date.now() - 3600_000) throw new UserError("A trip request must be for a future departure.");
+  return { depart, ret, departDay: dateIn(depart, tz), returnDay: dateIn(ret, tz) };
+}
+
+export type Availability = { error?: string; vehicles?: BookableVehicle[] };
+
+/** Step 2 of a request: the vehicles this person may ask for, and whether each is free then. */
+export async function findVehicles(o: { departAt: string; returnAt: string; passengers: number }): Promise<Availability> {
+  try {
+    const ctx = await requireContext();
+    assertCan(ctx.principal, "fleet.trip.create");
+    const when = bookingTimes(ctx, String(o.departAt), String(o.returnAt));
+    const passengers = Number.isInteger(o.passengers) && o.passengers >= 0 && o.passengers <= 90 ? o.passengers : 0;
+    return { vehicles: await withTenant({ tenantId: ctx.tenant.id, userId: ctx.user.id }, (tx) =>
+      bookableVehicles(tx, ctx.principal, { ...when, passengers })) };
+  } catch (e) {
+    unstable_rethrow(e);
+    return { error: toResult(e)?.error ?? "The vehicles could not be loaded." };
+  }
+}
+
 export async function requestTrip(_: ActionResult, form: FormData): Promise<ActionResult> {
   const r = z.object({
-    vehicleId: z.string().uuid("Choose a vehicle."), driverId: optUuid,
+    vehicleId: z.string().uuid("Choose a vehicle."), requestingUnitId: z.string().uuid("Choose the department you are asking for."), driverId: optUuid,
     departAt: z.string().min(1, "A departure time is required."), returnAt: z.string().min(1, "A return time is required."),
     purpose: z.string().trim().min(3, "Say what the trip is for.").max(300), destination: z.string().trim().min(2, "A destination is required.").max(200),
     passengers: intStr("Passengers", 0, 90),
   }).safeParse(Object.fromEntries(form));
   if (first(r)) return first(r)!;
   const v = r.data!;
-  return run("fleet.trip.create", LOGISTICS, async (ctx, tx) => {
-    const tz = ctx.tenant.timezone;
-    const depart = localToIso(v.departAt, tz), ret = localToIso(v.returnAt, tz);
-    if (!depart || !ret) throw new UserError("Check the departure and return times.");
-    if (ret <= depart) throw new UserError("The return must be after the departure.");
-    if (new Date(depart).getTime() < Date.now() - 3600_000) throw new UserError("A trip request must be for a future departure.");
+  return run("fleet.trip.create", BOOKING, async (ctx, tx) => {
+    const { depart, ret, departDay, returnDay } = bookingTimes(ctx, v.departAt, v.returnAt);
+    assertCan(ctx.principal, "fleet.trip.create", { orgUnitId: v.requestingUnitId });
     const veh = await vehicle(tx, v.vehicleId);
-    if (veh.status !== "active") throw new UserError(`${veh.registration_no} is not in use (${veh.status.replace("_", " ")}).`);
-    if (veh.seats && v.passengers > veh.seats - 1) throw new UserError(`${veh.registration_no} seats ${veh.seats - 1} passengers besides the driver.`);
-    const unit = await holder(tx, v.vehicleId, dateIn(depart, tz));
-    if (unit.holder_kind === "unallocated") {
-      throw new UserError(`${veh.registration_no} is unallocated then (${UNALLOCATED_REASONS[unit.unallocated_reason ?? "other"].toLowerCase()}). The Diocese must allocate it before trips can be booked.`);
-    }
-    assertCan(ctx.principal, "fleet.trip.create", { orgUnitId: unit.org_unit_id });
+    const [choice] = await bookableVehicles(tx, ctx.principal, { depart, ret, departDay, returnDay, passengers: v.passengers, vehicleId: v.vehicleId });
+    if (!choice) throw new UserError(`${veh.registration_no} cannot be requested by your department then. Choose another vehicle.`);
+    if (!choice.free) throw new UserError(`${veh.registration_no} is not available: ${choice.why!.toLowerCase()}. Choose another vehicle.`);
+    const unit = await holder(tx, v.vehicleId, departDay);
     if (v.driverId) await checkDriver(tx, ctx, v.driverId, veh);
-    const [clash] = await tx<{ number: string }[]>`SELECT number FROM trips WHERE vehicle_id = ${v.vehicleId} AND status IN ('approved','in_progress')
-      AND tstzrange(depart_at, return_at) && tstzrange(${depart}::timestamptz, ${ret}::timestamptz)`;
-    if (clash) throw new UserError(`${veh.registration_no} is already booked then (trip ${clash.number}).`);
-    const number = await nextDocumentNumber(tx, "trip", "TRP", dateIn(depart, tz), unit.code);
+    const number = await nextDocumentNumber(tx, "trip", "TRP", departDay, unit.code);
     const [row] = await tx<{ id: string }[]>`
-      INSERT INTO trips (tenant_id, number, vehicle_id, driver_id, org_unit_id, purpose, destination, passengers, depart_at, return_at, requested_by)
-      VALUES (app_tenant_id(), ${number}, ${v.vehicleId}, ${v.driverId ?? null}, ${unit.org_unit_id}, ${v.purpose}, ${v.destination}, ${v.passengers},
+      INSERT INTO trips (tenant_id, number, vehicle_id, driver_id, org_unit_id, requesting_unit_id, purpose, destination, passengers, depart_at, return_at, requested_by)
+      VALUES (app_tenant_id(), ${number}, ${v.vehicleId}, ${v.driverId ?? null}, ${unit.org_unit_id}, ${v.requestingUnitId}, ${v.purpose}, ${v.destination}, ${v.passengers},
               ${depart}, ${ret}, ${ctx.user.id}) RETURNING id`;
     await tripEvent(tx, row.id, null, "requested", ctx.user.id);
     await audit(tx, { action: "fleet.trip.request", entityType: "trips", entityId: row.id, actorUserId: ctx.user.id,
-      details: { number, vehicle_id: v.vehicleId, depart_at: depart, return_at: ret } });
-    return `Trip ${number} requested. Another authorised person approves it.`;
+      details: { number, vehicle_id: v.vehicleId, requesting_unit_id: v.requestingUnitId, depart_at: depart, return_at: ret } });
+    const told = await askApprovers(tx, "hod", { id: row.id, number, org_unit_id: unit.org_unit_id, requesting_unit_id: v.requestingUnitId }, [ctx.user.id]);
+    emailNotices(ctx.tenant.id, told);
+    return told.length ? `Request ${number} sent. The head of department has been told.`
+      : `Request ${number} saved, but nobody can give the first approval yet. Ask your administrator to assign a head of department.`;
   });
 }
 
-export async function approveTrip(tripId: string, _: ActionResult, form: FormData): Promise<ActionResult> {
-  const driverId = String(form.get("driverId") ?? "") || null;
+/** First approval: the head of the requesting department. */
+export async function hodApproveTrip(tripId: string, _: ActionResult, form: FormData): Promise<ActionResult> {
   const note = String(form.get("note") ?? "").trim().slice(0, 300) || null;
-  return run("fleet.trip.approve", [...LOGISTICS, `/fleet/trips/${tripId}`], async (ctx, tx) => {
+  return run("fleet.trip.verify", [...BOOKING, `/fleet/trips/${tripId}`], async (ctx, tx) => {
     const t = await lockTrip(tx, tripId);
-    if (t.status !== "requested") throw new UserError("Only a trip awaiting approval can be approved.");
+    if (t.status !== "requested") throw new UserError("Only a request waiting for its first approval can be approved here.");
+    assertCan(ctx.principal, "fleet.trip.verify", { orgUnitId: t.requesting_unit_id });
+    if (t.requested_by === ctx.user.id) throw new UserError("You made this request, so another person must approve it.");
+    await tx`UPDATE trips SET status = 'hod_approved', hod_decided_by = ${ctx.user.id}, hod_decided_at = now(), hod_note = ${note} WHERE id = ${tripId}`;
+    await tripEvent(tx, tripId, "requested", "hod_approved", ctx.user.id, note);
+    await audit(tx, { action: "fleet.trip.hod_approve", entityType: "trips", entityId: tripId, actorUserId: ctx.user.id, details: { number: t.number } });
+    await resolveNotices(tx, "trips", tripId);
+    const next = await askApprovers(tx, "transport", t, [t.requested_by, ctx.user.id]);
+    const requester = await notify(tx, [t.requested_by], { title: `Vehicle request ${t.number}: first approval given`,
+      body: "It now waits for the transport office.", href: `/fleet/trips/${tripId}`, entityType: "trips", entityId: tripId });
+    emailNotices(ctx.tenant.id, [...next, ...requester]);
+    return next.length ? `Request ${t.number} approved. The transport office has been told.`
+      : `Request ${t.number} approved, but nobody else can give the final approval yet. Ask your administrator to assign a transport officer.`;
+  });
+}
+
+/** Final approval: the transport office answering for the vehicle, a different person from the first approver. */
+export async function approveTrip(tripId: string, _: ActionResult, form: FormData): Promise<ActionResult> {
+  const driverId = isUuid(form.get("driverId")) ? String(form.get("driverId")) : null;
+  const note = String(form.get("note") ?? "").trim().slice(0, 300) || null;
+  return run("fleet.trip.approve", [...BOOKING, `/fleet/trips/${tripId}`], async (ctx, tx) => {
+    const t = await lockTrip(tx, tripId);
+    if (t.status === "requested") throw new UserError("The head of department approves this request first.");
+    if (t.status !== "hod_approved") throw new UserError("Only a request waiting for the transport office can be approved.");
     assertCan(ctx.principal, "fleet.trip.approve", { orgUnitId: t.org_unit_id });
-    if (t.requested_by === ctx.user.id) throw new UserError("You requested this trip, so another person must approve it.");
+    if (t.requested_by === ctx.user.id) throw new UserError("You made this request, so another person must approve it.");
+    if (t.hod_decided_by === ctx.user.id) throw new UserError("You gave the first approval, so another person must give the final one.");
     const veh = await vehicle(tx, t.vehicle_id);
     if (veh.status !== "active") throw new UserError(`${veh.registration_no} is not in use (${veh.status.replace("_", " ")}).`);
     const driver = driverId ?? t.driver_id;
@@ -161,38 +223,50 @@ export async function approveTrip(tripId: string, _: ActionResult, form: FormDat
     }
     await tx`UPDATE trips SET status = 'approved', driver_id = ${driver}, decided_by = ${ctx.user.id}, decided_at = now(), decision_note = ${note}
               WHERE id = ${tripId}`;
-    await tripEvent(tx, tripId, "requested", "approved", ctx.user.id, note);
+    await tripEvent(tx, tripId, "hod_approved", "approved", ctx.user.id, note);
     await audit(tx, { action: "fleet.trip.approve", entityType: "trips", entityId: tripId, actorUserId: ctx.user.id, details: { number: t.number, driver_id: driver } });
-    return `Trip ${t.number} approved.`;
+    await resolveNotices(tx, "trips", tripId);
+    emailNotices(ctx.tenant.id, await notify(tx, [t.requested_by], { title: `Vehicle request ${t.number} approved`,
+      body: `${veh.registration_no} is booked for you.`, href: `/fleet/trips/${tripId}`, entityType: "trips", entityId: tripId }));
+    return `Request ${t.number} approved. ${veh.registration_no} is booked.`;
   });
 }
 
-export async function rejectTrip(tripId: string, _: ActionResult, form: FormData): Promise<ActionResult> {
+/** Either approver can reject at their own level, with a reason. */
+export async function rejectTrip(tripId: string, stage: TripStage, _: ActionResult, form: FormData): Promise<ActionResult> {
   const note = String(form.get("note") ?? "").trim();
-  if (note.length < 3) return { error: "Say why the trip is rejected." };
-  return run("fleet.trip.approve", [...LOGISTICS, `/fleet/trips/${tripId}`], async (ctx, tx) => {
+  if (note.length < 3) return { error: "Say why the request is rejected." };
+  if (stage !== "hod" && stage !== "transport") return { error: "Reload the page and try again." };
+  return run(STAGE_PERMISSION[stage], [...BOOKING, `/fleet/trips/${tripId}`], async (ctx, tx) => {
     const t = await lockTrip(tx, tripId);
-    if (t.status !== "requested") throw new UserError("Only a trip awaiting approval can be rejected.");
-    assertCan(ctx.principal, "fleet.trip.approve", { orgUnitId: t.org_unit_id });
-    if (t.requested_by === ctx.user.id) throw new UserError("You requested this trip; cancel it instead.");
+    if (t.status !== (stage === "hod" ? "requested" : "hod_approved")) throw new UserError("This request is no longer waiting for you. Reload the page.");
+    if (t.requested_by === ctx.user.id) throw new UserError("You made this request; cancel it instead.");
+    if (tripDecision(ctx.principal, t) !== stage) throw new UserError("Another person must decide this request.");
     await tx`UPDATE trips SET status = 'rejected', decided_by = ${ctx.user.id}, decided_at = now(), decision_note = ${note.slice(0, 300)} WHERE id = ${tripId}`;
-    await tripEvent(tx, tripId, "requested", "rejected", ctx.user.id, note.slice(0, 300));
-    await audit(tx, { action: "fleet.trip.reject", entityType: "trips", entityId: tripId, actorUserId: ctx.user.id, details: { number: t.number, note } });
-    return `Trip ${t.number} rejected.`;
+    await tripEvent(tx, tripId, t.status, "rejected", ctx.user.id, note.slice(0, 300));
+    await audit(tx, { action: "fleet.trip.reject", entityType: "trips", entityId: tripId, actorUserId: ctx.user.id, details: { number: t.number, stage, note } });
+    await resolveNotices(tx, "trips", tripId);
+    emailNotices(ctx.tenant.id, await notify(tx, [t.requested_by], { title: `Vehicle request ${t.number} rejected`,
+      body: note, href: `/fleet/trips/${tripId}`, entityType: "trips", entityId: tripId }));
+    return `Request ${t.number} rejected.`;
   });
 }
 
 export async function cancelTrip(tripId: string, _: ActionResult, form: FormData): Promise<ActionResult> {
   const note = String(form.get("note") ?? "").trim();
   if (note.length < 3) return { error: "Say why the trip is cancelled." };
-  return run("fleet.trip.create", [...LOGISTICS, `/fleet/trips/${tripId}`], async (ctx, tx) => {
+  return run("fleet.trip.create", [...BOOKING, `/fleet/trips/${tripId}`], async (ctx, tx) => {
     const t = await lockTrip(tx, tripId);
-    if (!["requested", "approved"].includes(t.status)) throw new UserError("Only a trip that has not started can be cancelled.");
-    if (t.requested_by !== ctx.user.id && !can(ctx.principal, "fleet.trip.approve", { orgUnitId: t.org_unit_id }))
+    if (!["requested", "hod_approved", "approved"].includes(t.status)) throw new UserError("Only a trip that has not started can be cancelled.");
+    if (t.requested_by !== ctx.user.id && !can(ctx.principal, "fleet.trip.approve", { orgUnitId: t.org_unit_id })
+      && !can(ctx.principal, "fleet.trip.verify", { orgUnitId: t.requesting_unit_id }))
       throw new UserError("Only the requester or an approver can cancel this trip.");
     await tx`UPDATE trips SET status = 'cancelled', cancelled_by = ${ctx.user.id}, cancelled_at = now() WHERE id = ${tripId}`;
     await tripEvent(tx, tripId, t.status, "cancelled", ctx.user.id, note.slice(0, 300));
     await audit(tx, { action: "fleet.trip.cancel", entityType: "trips", entityId: tripId, actorUserId: ctx.user.id, details: { number: t.number, note } });
+    await resolveNotices(tx, "trips", tripId);
+    if (t.requested_by !== ctx.user.id) emailNotices(ctx.tenant.id, await notify(tx, [t.requested_by], { title: `Vehicle request ${t.number} cancelled`,
+      body: note, href: `/fleet/trips/${tripId}`, entityType: "trips", entityId: tripId }));
     return `Trip ${t.number} cancelled.`;
   });
 }

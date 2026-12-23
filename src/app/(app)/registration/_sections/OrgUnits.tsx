@@ -12,7 +12,7 @@ type Unit = { id: string; kind: string; name: string; code: string; status: stri
 
 const KIND_LABEL: Record<string, string> = {
   diocese: "Diocese", deanery: "Deanery", parish: "Parish", outstation: "Outstation", scc: "SCC",
-  department: "Department", project: "Project", cost_centre: "Cost centre",
+  department: "Department", project: "Project", cost_centre: "Cost centre", secretariat: "Secretariat", presbytery: "Presbytery",
 };
 
 export default async function OrganisationSection() {
@@ -80,7 +80,7 @@ export default async function OrganisationSection() {
               <ActionForm action={createOrgUnit} submitLabel="Register">
                 <div><label className={labelCls} htmlFor="kind">Type</label>
                   <select id="kind" name="kind" className={inputCls} defaultValue="outstation">
-                    {["deanery", "parish", "outstation", "scc", "department", "project", "cost_centre"].map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
+                    {["deanery", "parish", "outstation", "scc", "department", "secretariat", "presbytery", "project", "cost_centre"].map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
                   </select></div>
                 <div><label className={labelCls} htmlFor="name">Name</label><input id="name" name="name" required className={inputCls} /></div>
                 <div><label className={labelCls} htmlFor="code">Code</label><input id="code" name="code" required className={inputCls} placeholder="e.g. OST-012" /></div>

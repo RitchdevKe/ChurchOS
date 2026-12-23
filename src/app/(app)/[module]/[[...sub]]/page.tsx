@@ -12,7 +12,7 @@ export default async function PlannedPage({
   const { module, sub } = await params;
   const { tab } = await searchParams;
   const m = moduleBySlug(module);
-  if (!m) notFound();
+  if (!m || m.retired) notFound();
   const subSlug = sub?.[0] ?? m.subs[0].slug;
   if (!findSub(module, subSlug) || (sub && sub.length > 1)) notFound();
   const ctx = await requireContext();

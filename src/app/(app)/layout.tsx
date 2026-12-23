@@ -1,8 +1,9 @@
 import { requireContext } from "@/lib/auth/session";
 import { signOutAction } from "@/lib/auth/actions";
 import { withTenant } from "@/lib/db";
-import { MODULES, subHref, subPhase, subReady } from "@/lib/modules";
+import { MENU, subHref, subPhase, subReady } from "@/lib/modules";
 import { can, canAccessModule } from "@/lib/rbac/authz";
+import { noticeCounts } from "@/lib/notifications";
 import { AppShell } from "@/components/shell/AppShell";
 import type { NavModule } from "@/components/shell/types";
 
@@ -16,9 +17,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const ctx = await requireContext();
   const p = ctx.principal;
 
-  // Every module is always listed. Ones the user cannot use are shown locked;
+  // The menu lists only what this person can open, to keep it short on a phone;
   // the pages themselves still enforce permissions on the server.
-  const nav: NavModule[] = MODULES.map((m) => {
+  const nav: NavModule[] = MENU.map((m) => {
     const moduleLocked = !canAccessModule(p, m.permPrefix);
     return {
       id: m.id,
@@ -29,9 +30,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       subs: m.subs.map((s) => ({
         label: s.label, href: subHref(m, s), ready: subReady(s), phase: subPhase(s),
         locked: moduleLocked || (s.permission ? !can(p, s.permission) : false),
-      })),
+      })).filter((s) => !s.locked),
     };
-  });
+  }).filter((m) => !m.locked && m.subs.length > 0);
+  const counts = await withTenant({ tenantId: ctx.tenant.id, userId: ctx.user.id }, (tx) => noticeCounts(tx, ctx.user.id));
 
   // Scope label for the header: whole diocese, or the assigned units.
   const tenantWide = p.grants.some((g) => g.scopeType === "tenant");
@@ -51,7 +53,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <AppShell
-      nav={nav}
+      nav={nav} counts={counts} canRequest={can(p, "fleet.trip.create")}
       user={{ displayName: ctx.user.displayName, email: ctx.user.email, initials: initials(ctx.user.displayName) }}
       tenant={{ name: ctx.tenant.name, scopeLabel, dateLabel, logoUrl: ctx.tenant.logoVersion ? `/api/branding/logo?v=${ctx.tenant.logoVersion}` : null }}
       signOut={signOutAction}

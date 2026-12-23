@@ -71,7 +71,7 @@ export async function seedFleetOps(t: Sql, s: {
   const unitCode = Object.fromEntries((await t<{ id: string; code: string }[]>`SELECT id, code FROM org_units WHERE tenant_id = ${T1}`).map((u) => [u.id, u.code]));
 
   type Trip = { vehicle: string; unit: string; driver: string | null; dest: string; purpose: string; pax: number; out: Date; back: Date;
-    to: "requested" | "approved" | "rejected" | "in_progress" | "completed" | "cancelled"; startOdo?: number; endOdo?: number; note?: string };
+    to: "requested" | "hod_approved" | "approved" | "rejected" | "in_progress" | "completed" | "cancelled"; startOdo?: number; endOdo?: number; note?: string };
   async function trip(o: Trip) {
     const number = await nextNumber(unitCode[o.unit], o.out.getUTCFullYear());
     const requestedAt = new Date(Math.min(o.out.getTime() - 2 * DAY, now - 60_000));
@@ -82,7 +82,8 @@ export async function seedFleetOps(t: Sql, s: {
       t`INSERT INTO trip_events (tenant_id, trip_id, from_status, to_status, note, actor_user_id, occurred_at) VALUES (${T1}, ${r.id}, ${from}, ${to}, ${note}, ${actor}, ${when})`;
     await ev(null, "requested", fleetSJ, null, requestedAt);
     if (o.to === "requested") return r.id;
-    const decided = new Date(Math.max(requestedAt.getTime() + 1000, Math.min(requestedAt.getTime() + 3 * 3600_000, now - 30_000)));
+    const hodDecided = new Date(Math.max(requestedAt.getTime() + 1000, Math.min(requestedAt.getTime() + 2 * 3600_000, now - 45_000)));
+    const decided = new Date(Math.max(hodDecided.getTime() + 1000, Math.min(requestedAt.getTime() + 3 * 3600_000, now - 30_000)));
     if (o.to === "rejected") {
       await t`UPDATE trips SET status = 'rejected', decided_by = ${priest}, decided_at = ${decided}, decision_note = ${o.note!} WHERE id = ${r.id}`;
       await ev("requested", "rejected", priest, o.note!, decided);
@@ -93,8 +94,12 @@ export async function seedFleetOps(t: Sql, s: {
       await ev("requested", "cancelled", fleetSJ, o.note!, decided);
       return r.id;
     }
-    await t`UPDATE trips SET status = 'approved', decided_by = ${priest}, decided_at = ${decided} WHERE id = ${r.id}`;
-    await ev("requested", "approved", priest, null, decided);
+    // Two levels: the parish priest as head, then the transport office.
+    await t`UPDATE trips SET status = 'hod_approved', hod_decided_by = ${priest}, hod_decided_at = ${hodDecided} WHERE id = ${r.id}`;
+    await ev("requested", "hod_approved", priest, null, hodDecided);
+    if (o.to === "hod_approved") return r.id;
+    await t`UPDATE trips SET status = 'approved', decided_by = ${fleet}, decided_at = ${decided} WHERE id = ${r.id}`;
+    await ev("hod_approved", "approved", fleet, null, decided);
     if (o.to === "approved") return r.id;
     await t`UPDATE trips SET status = 'in_progress', started_at = ${o.out}, start_odometer = ${o.startOdo!} WHERE id = ${r.id}`;
     await ev("approved", "in_progress", fleetSJ, `Odometer ${o.startOdo!.toLocaleString("en-KE")} km`, o.out);

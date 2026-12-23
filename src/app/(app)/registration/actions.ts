@@ -13,7 +13,7 @@ const uuid = z.string().uuid();
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 const NewUnit = z.object({
-  kind: z.enum(["deanery", "parish", "outstation", "scc", "department", "project", "cost_centre"]),
+  kind: z.enum(["deanery", "parish", "outstation", "scc", "department", "project", "cost_centre", "secretariat", "presbytery"]),
   name: z.string().trim().min(2).max(120),
   code: z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{2,20}$/, "Code: 2-20 letters, digits or dashes"),
   parentId: uuid,

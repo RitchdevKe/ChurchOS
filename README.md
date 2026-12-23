@@ -7,7 +7,26 @@ Blueprint v0.1* (4 Dec 2026).
 > Register once. Operate across modules. Configure centrally. Account for each financial entity
 > correctly. Report everywhere the user is authorised.
 
-## Status: Phase 1 (Foundation) built; Phase 2 started (accounting core, collections)
+## Refactor of 2026-12-23
+
+The owner's 15 points replace the blueprint's scope. Phase 1 (foundation) is built:
+
+- **Mobile first.** Phones get a bottom bar and a slide-over menu; Home (`/home`) shows an action tile for each thing the person may do.
+- **Shorter menu.** Assets, Operations, HR & Payroll, Communications, Reports and association leasing are marked `retired` in
+  `src/lib/modules.ts`. Their code and records are kept. Asset and leasing pages still open by direct link for people with the permission.
+- **Two approval levels for vehicle requests.** Head of the requesting department (`fleet.trip.verify`), then the transport office
+  (`fleet.trip.approve`). Requester and both approvers must be three different people; the database enforces it (migration 0023).
+- **Bookable vehicles.** A person's own unit's vehicles plus the diocesan pool, with the reason when one is not free. See `src/lib/fleet/booking.ts`.
+- **Notifications.** In-app pop-up and badges (checked every 20 seconds), plus email through Resend when `RESEND_API_KEY`, a sender and the
+  app address are set. Emails carry no names, destinations or reasons.
+- **Two-step verification is off** (Settings > Roles > Security). Turn it on before real data goes in.
+- **New roles and units.** Head of department, assistant manager, secretariat officer, priest, department staff; secretariat and presbytery.
+  The assistant manager's powers and the open diocesan pool are assumptions the Diocese has to confirm.
+
+`npm run test:parallel` runs every test in six parts, each with its own local database. `npm run db:seed:departments` adds the demo
+head of department, initiator and pool car to an existing demo database.
+
+## Status before the refactor: Phase 1 (Foundation) built; Phase 2 started (accounting core, collections)
 
 | Area | State |
 |---|---|
@@ -100,7 +119,7 @@ are enforced by the database and still apply: nobody approves their own records.
 |---|---|---|
 | Profile | Diocese profile, branding (logo), locale & terminology | Logo: PNG/JPEG/WebP only, type checked from the file bytes, 512 KB max |
 | Roles | Role matrix, assignments, delegations, security & MFA | Nobody can change a role they hold, assign themselves, or delegate to themselves |
-| Permissions | Per-role permissions; per-person restrictions | Access administrators cannot hold money approval rights; privileged roles always require MFA |
+| Permissions | Per-role permissions; per-person restrictions | Access administrators cannot hold money approval rights; privileged roles require MFA when it is switched on |
 | Widgets | Dashboard panels per role | Display only: data access is still decided by permissions and scope |
 | Rules & rates | Approval thresholds, statutory rates, document numbering | Versioned and effective-dated; a second person must approve (enforced in the database); statutory rates must cite their source |
 | Integrations | M-Pesa, bank feeds, SMS, email, WhatsApp | Only non-secret settings and a secrets-manager reference are stored; secrets are refused |
@@ -129,7 +148,7 @@ npm run db:seed:assets
 
 | Submodule | Features | Key rules |
 |---|---|---|
-| Vehicles | Live map of Kenya, vehicle register and details, valuations, custody, tracking devices | Diocese controls the register, custody and insurance; parishes see only vehicles in their custody. Legal owner, books and custodian are separate fields. Custody, valuations and GPS positions are never rewritten. Live location is sensitive: only fleet roles see it (with MFA), and viewing it is audited |
+| Vehicles | Live map of Kenya, vehicle register and details, valuations, custody, tracking devices | Diocese controls the register, custody and insurance; parishes see only vehicles in their custody. Legal owner, books and custodian are separate fields. Custody, valuations and GPS positions are never rewritten. Live location is sensitive: only fleet roles see it, and viewing it is audited |
 | Insurance | Overview, policies, renewals & expected premiums, claims, premium rates | Expected premium = approved rate × latest valuation (minimum premium applies) + extensions + training levy + PCF levy + stamp duty, every line shown. Rates are versioned, cite their source and need a second approver. Policies are cancelled, never edited, and cannot overlap. Whoever reports a claim cannot accept its settlement (enforced in the database) |
 | Trips & logistics | Trip requests and approvals, trip log (start and finish with odometer readings), drivers and licences | The parish requests and logs; the parish priest (or vicar general for Curia vehicles) approves, and whoever requested a trip cannot approve it. Approval checks the driver's licence class, that insurance (and any required inspection) covers the whole trip, and that neither vehicle nor driver is already booked. Double booking and expired licences are refused by the database. A completed trip cannot change |
 | Associations & leasing | Associations (CMA, CWA, PMC, YASA, Catholic Youth) and the vehicles they hold, leases and hire-outs, charges and receipts | See below |

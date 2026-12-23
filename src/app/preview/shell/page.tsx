@@ -1,12 +1,12 @@
 import { notFound } from "next/navigation";
-import { MODULES, subHref, subPhase, subReady } from "@/lib/modules";
+import { MENU, subHref, subPhase, subReady } from "@/lib/modules";
 import { AppShell } from "@/components/shell/AppShell";
 import { Card, PageHeader, Stat, Table, Td, Badge } from "@/components/ui";
 
 /** Development-only visual preview of the shell with sample data (no database). */
 export default function ShellPreview() {
   if (process.env.NODE_ENV === "production") notFound();
-  const nav = MODULES.map((m) => ({
+  const nav = MENU.map((m) => ({
     id: m.id, label: m.label, icon: m.icon, href: `/${m.slug}`, locked: false,
     subs: m.subs.map((s) => ({ label: s.label, href: subHref(m, s), ready: subReady(s), phase: subPhase(s), locked: false })),
   }));

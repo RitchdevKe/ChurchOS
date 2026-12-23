@@ -29,7 +29,7 @@ export function Card({ title, children, className, actions }: {
   title?: string; children: React.ReactNode; className?: string; actions?: React.ReactNode;
 }) {
   return (
-    <section className={clsx("rounded-2xl border border-ice-200 bg-white p-5 shadow-sm", className)}>
+    <section className={clsx("rounded-2xl border border-ice-200 bg-white p-4 shadow-sm sm:p-5", className)}>
       {(title || actions) && (
         <div className="mb-3 flex items-center justify-between gap-2">
           {title && <h2 className="text-sm font-extrabold uppercase tracking-wider text-ocean">{title}</h2>}
@@ -85,10 +85,10 @@ export const Td = ({ children, className }: { children?: React.ReactNode; classN
   <td className={clsx("px-3 py-2.5 align-top", className)}>{children}</td>;
 
 export const inputCls =
-  "w-full rounded-lg border border-ice-200 bg-ice-50 px-3 py-2 text-sm focus:border-ocean focus:outline-none focus:ring-2 focus:ring-ocean/20";
+  "w-full rounded-lg border border-ice-200 bg-ice-50 px-3 py-2.5 text-base sm:py-2 sm:text-sm focus:border-ocean focus:outline-none focus:ring-2 focus:ring-ocean/20";
 export const labelCls = "mb-1 block text-xs font-bold uppercase tracking-wider text-ocean/80";
 export const btnPrimary =
-  "inline-flex items-center justify-center gap-2 rounded-lg bg-ocean px-4 py-2 text-sm font-bold text-white hover:bg-ocean-700 disabled:opacity-50";
+  "inline-flex items-center justify-center gap-2 min-h-11 rounded-lg bg-ocean px-4 py-2 text-sm font-bold text-white sm:min-h-0 hover:bg-ocean-700 disabled:opacity-50";
 export const btnAccent =
   "inline-flex items-center justify-center gap-2 rounded-lg bg-mint px-4 py-2 text-sm font-bold text-ocean-950 hover:bg-mint-600";
 
@@ -124,9 +124,9 @@ export function SectionIntro({ text, actions }: { text: string; actions?: React.
 export const btnGhost =
   "inline-flex items-center justify-center gap-2 rounded-lg border-2 border-ocean/20 bg-white px-4 py-2 text-sm font-bold text-ocean hover:border-ocean/40 hover:bg-ice disabled:opacity-50";
 export const btnDanger =
-  "inline-flex items-center justify-center gap-2 rounded-lg border-2 border-red-200 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-800 hover:bg-red-100 disabled:opacity-50";
+  "inline-flex items-center justify-center gap-2 rounded-lg border-2 border-red-200 min-h-11 bg-red-50 px-3 py-1.5 sm:min-h-0 text-xs font-bold text-red-800 hover:bg-red-100 disabled:opacity-50";
 export const btnMint =
-  "inline-flex items-center justify-center gap-2 rounded-lg border-2 border-mint bg-mint/15 px-3 py-1.5 text-xs font-bold text-ocean-900 hover:bg-mint/30 disabled:opacity-50";
+  "inline-flex items-center justify-center gap-2 rounded-lg border-2 border-mint min-h-11 bg-mint/15 px-3 py-1.5 sm:min-h-0 text-xs font-bold text-ocean-900 hover:bg-mint/30 disabled:opacity-50";
 
 /** Labelled input for settings forms. */
 export function Field({ label, name, hint, className, id, ...rest }: {

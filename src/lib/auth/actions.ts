@@ -41,7 +41,7 @@ export async function signInAction(_: FormState, form: FormData): Promise<FormSt
     // Go straight to the MFA step when the user's roles need it (one redirect, not two).
     const principal = await loadPrincipal(tx, u.tenant_id, u.user_id);
     const [m] = await tx<{ enrolled: boolean; mfa_recovery_required: boolean }[]>`SELECT mfa_enrolled_at IS NOT NULL AS enrolled, mfa_recovery_required FROM users WHERE id = ${u.user_id}`;
-    const next = m.mfa_recovery_required ? "/mfa/enrol" : !principal.requiresMfa ? "/dashboard" : m.enrolled ? "/mfa/verify" : "/mfa/enrol";
+    const next = principal.mfaEnabled && m.mfa_recovery_required ? "/mfa/enrol" : !principal.requiresMfa ? "/home" : m.enrolled ? "/mfa/verify" : "/mfa/enrol";
     return { hours: s?.session_hours ?? 8, next };
   });
   await createSession(u.tenant_id, u.user_id, hours);
@@ -97,7 +97,7 @@ async function checkCode(form: FormData, enrolling: boolean): Promise<FormState>
     return valid;
   });
   if (!ok) return { error: "That code is not valid. Check your authenticator app and try again." };
-  redirect("/dashboard");
+  redirect("/home");
 }
 
 export async function confirmMfaEnrolment(_: FormState, form: FormData) {

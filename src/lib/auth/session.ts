@@ -70,7 +70,7 @@ export async function requireContext(opts: { allowPendingMfa?: boolean } = {}): 
   const session = await readSession();
   if (!session) redirect("/login");
   const ctx = await loadContext(session);
-  if (!opts.allowPendingMfa && (ctx.principal.requiresMfa || ctx.user.mfaRecoveryRequired) && !session.mfa_verified_at) {
+  if (!opts.allowPendingMfa && (ctx.principal.requiresMfa || (ctx.principal.mfaEnabled && ctx.user.mfaRecoveryRequired)) && !session.mfa_verified_at) {
     redirect(ctx.user.mfaEnrolled ? "/mfa/verify" : "/mfa/enrol");
   }
   return ctx;

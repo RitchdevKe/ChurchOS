@@ -7,10 +7,13 @@
  * groups related features, shown as tabs on its page. Blueprint feature
  * names are mapped into these groups; nothing from §7 is dropped.
  * `ready` marks features built so far; others show their planned phase.
+ *
+ * Refactor of 2026-12-23: the owner's 15 points replace the blueprint's scope. `retired` modules
+ * and submodules have left the menu; their code and records stay until the owner confirms removal.
  */
 export type Feature = { slug: string; label: string; phase: number; ready?: boolean };
-export type SubModule = { slug: string; label: string; features: Feature[]; permission?: string; blurb?: string };
-export type ModuleDef = { id: string; slug: string; label: string; icon: string; permPrefix: string; subs: SubModule[] };
+export type SubModule = { slug: string; label: string; features: Feature[]; permission?: string; blurb?: string; retired?: boolean };
+export type ModuleDef = { id: string; slug: string; label: string; icon: string; permPrefix: string; subs: SubModule[]; retired?: boolean };
 
 const f = (slug: string, label: string, phase: number, ready = false): Feature => ({ slug, label, phase, ready });
 
@@ -87,7 +90,7 @@ export const MODULES: ModuleDef[] = [
       f("periods", "Periods", 2, true), f("statements", "Statements", 2), f("consolidation", "Consolidation", 2)] },
   ]},
 
-  { id: "operations", slug: "operations", label: "Operations", icon: "Building2", permPrefix: "operations", subs: [
+  { id: "operations", slug: "operations", label: "Operations", icon: "Building2", permPrefix: "operations", retired: true, subs: [
     { slug: "facilities", label: "Facilities & maintenance", features: [
       f("requests", "Requests & work orders", 4), f("preventive", "Preventive schedule", 4)] },
     { slug: "inventory", label: "Stores & inventory", features: [
@@ -96,7 +99,7 @@ export const MODULES: ModuleDef[] = [
 
   // Assets: land and buildings, and the institutions the Church owns, sponsors or
   // runs. Register and oversee only: no student or patient records (blueprint).
-  { id: "assets", slug: "assets", label: "Assets", icon: "Landmark", permPrefix: "assets", subs: [
+  { id: "assets", slug: "assets", label: "Assets", icon: "Landmark", permPrefix: "assets", retired: true, subs: [
     { slug: "", label: "Overview", permission: "assets.register.view",
       blurb: "Every property and institution in your scope: where it is, who holds title, who runs it, and what needs renewing.", features: [
       f("overview", "Portfolio", 4, true), f("map", "Map", 4, true), f("expiring", "Expiring documents", 4, true)] },
@@ -128,13 +131,13 @@ export const MODULES: ModuleDef[] = [
       blurb: "Cover status, renewals priced from the latest valuation, claims from accident to settlement, and premium rates.", features: [
       f("overview", "Overview", 4, true), f("policies", "Policies", 4, true), f("renewals", "Renewals & premiums", 4, true),
       f("claims", "Claims", 4, true), f("rates", "Premium rates", 4, true)] },
-    { slug: "logistics", label: "Trips & logistics", permission: "fleet.trip.view",
-      blurb: "Trip requests approved by a second person, the trip log with odometer readings, and drivers with their NTSA licences.", features: [
-      f("requests", "Trip requests", 4, true), f("trips", "Trip log", 4, true), f("drivers", "Drivers & licences", 4, true)] },
+    { slug: "logistics", label: "Trips & drivers", permission: "fleet.trip.view",
+      blurb: "Vehicle requests approved by the head of department and then the transport office, the trip log with odometer readings, and drivers with their NTSA licences.", features: [
+      f("requests", "Vehicle requests", 4, true), f("trips", "Trip log", 4, true), f("drivers", "Drivers & licences", 4, true)] },
     { slug: "upkeep", label: "Fuel & servicing", permission: "fleet.upkeep.view",
       blurb: "Fuel and consumption, servicing and repairs with what is due next, and inspections, speed governors and permits.", features: [
       f("fuel", "Fuel", 4, true), f("servicing", "Servicing", 4, true), f("inspection", "Inspection & licensing", 4, true)] },
-    { slug: "leasing", label: "Associations & leasing", permission: "fleet.lease.view",
+    { slug: "leasing", label: "Associations & leasing", retired: true, permission: "fleet.lease.view",
       blurb: "Vehicles held by associations (CMA, CWA, PMC, YASA, youth), vehicles leased to them or hired out by them, and the money due and received.", features: [
       f("associations", "Associations & vehicles", 4, true), f("leases", "Leases & hire-outs", 4, true), f("money", "Charges & receipts", 4, true)] },
   ]},
@@ -148,7 +151,7 @@ export const MODULES: ModuleDef[] = [
       f("cover", "Cover", 4, true), f("schemes", "Schemes", 4, true), f("bills", "Medical bills", 4, true)] },
   ]},
 
-  { id: "hr_payroll", slug: "hr-payroll", label: "HR & Payroll", icon: "Users", permPrefix: "hr_payroll", subs: [
+  { id: "hr_payroll", slug: "hr-payroll", label: "HR & Payroll", icon: "Users", permPrefix: "hr_payroll", retired: true, subs: [
     { slug: "personnel", label: "Personnel & employment", features: [
       f("profiles", "Profiles", 5), f("recruitment", "Recruitment", 5), f("contracts", "Contracts & positions", 5), f("performance", "Performance", 5)] },
     { slug: "time-leave", label: "Time & leave", features: [
@@ -161,7 +164,7 @@ export const MODULES: ModuleDef[] = [
       f("rates", "Rate tables", 5), f("returns", "Returns & schedules", 5)] },
   ]},
 
-  { id: "communications", slug: "communications", label: "Communications", icon: "MessageSquare", permPrefix: "communications", subs: [
+  { id: "communications", slug: "communications", label: "Communications", icon: "MessageSquare", permPrefix: "communications", retired: true, subs: [
     { slug: "announcements", label: "Announcements", features: [
       f("announcements", "Announcements", 6), f("internal", "Memos & circulars", 6)] },
     { slug: "messaging", label: "Messaging", features: [
@@ -174,7 +177,7 @@ export const MODULES: ModuleDef[] = [
       f("calendar", "Scheduling", 6), f("analytics", "Analytics", 6)] },
   ]},
 
-  { id: "reports", slug: "reports", label: "Reports", icon: "BarChart3", permPrefix: "reports", subs: [
+  { id: "reports", slug: "reports", label: "Reports", icon: "BarChart3", permPrefix: "reports", retired: true, subs: [
     { slug: "financial", label: "Financial & budget", features: [
       f("statements", "Statements", 2), f("budget", "Budget", 2), f("funds", "Funds", 2)] },
     { slug: "collections", label: "Collections & expenditure", features: [
@@ -214,6 +217,11 @@ export const MODULES: ModuleDef[] = [
       f("trail", "Audit trail", 1, true), f("findings", "Findings & actions", 7)] },
   ]},
 ];
+
+/** What the menu shows: current modules, and only the parts of them that work. */
+export const MENU: ModuleDef[] = MODULES.filter((m) => !m.retired)
+  .map((m) => ({ ...m, subs: m.subs.filter((s) => !s.retired && subReady(s)) }))
+  .filter((m) => m.subs.length > 0);
 
 export function moduleBySlug(slug: string) {
   return MODULES.find((m) => m.slug === slug);
