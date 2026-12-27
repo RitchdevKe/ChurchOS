@@ -3,6 +3,7 @@ import { entityFilter, scopeFor, type Principal } from "@/lib/rbac/authz";
 import { canSignOff, tripDecision } from "@/lib/fleet/booking";
 import { listTrips } from "@/lib/fleet/ops-queries";
 import { ALLOWANCE_KINDS, clergyApprovals } from "@/lib/clergy/clergy";
+import { financeApprovals } from "@/lib/finance/invoices";
 import { listService, serviceActions } from "@/lib/requests/service";
 
 export type Approval = { id: string; kind: string; title: string; detail: string; who: string | null; since: string; amount: string | null; href: string };
@@ -53,5 +54,5 @@ export async function myApprovals(tx: Tx, p: Principal): Promise<Approval[]> {
       LEFT JOIN users u ON u.id = b.owner_id
      WHERE b.approved_by IS NULL AND b.owner_id <> ${p.userId}
        AND (${budgets.all} OR e.reporting_org_unit_id = ANY(${budgets.units}::uuid[]) OR e.id = ANY(${budgets.entities}::uuid[]))`;
-  return [...trips, ...workbook, ...services, ...clergy, ...rest].sort((a, b) => new Date(a.since).getTime() - new Date(b.since).getTime());
+  return [...trips, ...workbook, ...services, ...clergy, ...(await financeApprovals(tx, p)), ...rest].sort((a, b) => new Date(a.since).getTime() - new Date(b.since).getTime());
 }

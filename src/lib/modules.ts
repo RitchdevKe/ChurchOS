@@ -54,8 +54,12 @@ export const MODULES: ModuleDef[] = [
       f("rules", "Allocation rules", 2), f("remittances", "Remittances", 2), f("settlement", "Receipt confirmation", 2)] },
     { slug: "income", label: "Income & receipts", features: [
       f("receipts", "Receipts", 2), f("donations", "Donations & grants", 2), f("refunds", "Reversals & refunds", 2)] },
+    { slug: "receivables", label: "Invoices", permission: "finance.receivable.view", features: [
+      f("list", "Invoices", 2, true), f("ageing", "Who owes us", 2, true), f("payments", "Money received", 2, true)] },
+    { slug: "payables", label: "Bills to pay", permission: "finance.payable.view", features: [
+      f("list", "Bills", 2, true), f("ageing", "Whom we owe", 2, true), f("payments", "Payments", 2, true), f("premiums", "Insurance to post", 2, true)] },
     { slug: "budgets", label: "Budgets", permission: "finance.budget.view", features: [
-      f("annual", "Annual budgets", 2), f("phasing", "Phasing & revisions", 2), f("variance", "Budget vs actual", 2, true)] },
+      f("annual", "Yearly budgets", 2, true), f("variance", "Monthly limits", 2, true)] },
     { slug: "funds-cash", label: "Funds & cash", features: [
       f("funds", "Funds monitoring", 2), f("cash", "Cash position", 2), f("forecast", "Forecast", 2)] },
   ]},
@@ -79,7 +83,7 @@ export const MODULES: ModuleDef[] = [
       f("accounts", "Accounts", 2, true), f("import", "QuickBooks import", 2, true), f("mappings", "Posting mappings", 2, true)] },
     { slug: "journals", label: "Journals & ledger", permission: "accounting.journal.view",
       blurb: "Balanced double-entry journals: prepared by one person, approved and posted by another. Posted entries are never edited; they are reversed.", features: [
-      f("journals", "Journals", 2, true), f("ledger", "General ledger", 2, true), f("trial-balance", "Trial balance", 2, true)] },
+      f("journals", "Journals", 2, true), f("ledger", "General ledger", 2, true), f("trial-balance", "Trial balance", 2, true), f("quickbooks", "QuickBooks", 2, true)] },
     { slug: "cash-bank", label: "Cash & bank", features: [
       f("cashbooks", "Cashbooks", 2), f("reconciliation", "Reconciliation", 2)] },
     { slug: "subledgers", label: "Subledgers & inter-entity", features: [
@@ -236,7 +240,7 @@ export const MENU_GROUPS: { id: string; label: string; icon: string; entries: Me
   { id: "vehicles", label: "Vehicles", icon: "Truck", entries: [
     { page: "fleet/", label: "Vehicle register" }, { page: "fleet/insurance" }, { page: "fleet/logistics", also: ["/fleet/trips"] }, { page: "fleet/upkeep" }] },
   { id: "money", label: "Money", icon: "Wallet", entries: [
-    { page: "finance/collections" }, { page: "finance/budgets" }, { page: "expenditure/requests", label: "Spending requests" },
+    { page: "finance/collections" }, { page: "finance/receivables", also: ["/finance/payments", "/finance/accounts"] }, { page: "finance/payables" }, { page: "finance/budgets" }, { page: "expenditure/requests", label: "Spending requests" },
     { page: "dashboard/queues", label: "Finance queues" }] },
   { id: "accounts", label: "Accounts", icon: "BookOpen", entries: [
     { page: "accounting/chart-of-accounts" }, { page: "accounting/journals" }, { page: "accounting/close" }] },

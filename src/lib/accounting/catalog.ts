@@ -47,6 +47,7 @@ export const JOURNAL_STATUS: Record<string, { label: string; tone: "mint" | "oce
 export const SOURCE_LABEL: Record<string, string> = {
   manual: "Manual journal", opening_balance: "Opening balances", reversal: "Reversal", collections: "Collections",
   remittances: "Remittances", expenditure: "Expenditure", payroll: "Payroll", welfare: "Welfare", fleet_leasing: "Fleet leasing",
+  receivables: "Invoices & receipts", payables: "Bills & payments", fleet_insurance: "Vehicle insurance",
 };
 
 /** Signed balance on the account's normal side (positive = normal). */
@@ -74,6 +75,7 @@ export const CHURCH_CHART: TemplateAccount[] = [
   { code: "1020", name: "Main bank account", type: "asset", subtype: "bank", parent: "1000" },
   { code: "1030", name: "M-Pesa paybill", type: "asset", subtype: "mobile_money", parent: "1000" },
   { code: "1100", name: "Amounts due from parishes / diocese", type: "asset", subtype: "receivable", parent: "1000" },
+  { code: "1110", name: "Accounts receivable", type: "asset", subtype: "receivable", parent: "1000" },
   { code: "1200", name: "Fixed assets", type: "asset", subtype: "fixed_asset", header: true },
   { code: "1210", name: "Land", type: "asset", subtype: "fixed_asset", parent: "1200" },
   { code: "1220", name: "Buildings", type: "asset", subtype: "fixed_asset", parent: "1200" },
@@ -108,6 +110,8 @@ export const CHURCH_CHART: TemplateAccount[] = [
   { code: "5070", name: "Fuel & motor vehicle running", type: "expense", subtype: "other_expense", parent: "5000" },
   { code: "5080", name: "Diocesan assessment", type: "expense", subtype: "transfer", parent: "5000" },
   { code: "5090", name: "Bank charges", type: "expense", subtype: "administration", parent: "5000" },
+  { code: "5095", name: "Bad debts written off", type: "expense", subtype: "administration", parent: "5000" },
+  { code: "5100", name: "Vehicle insurance", type: "expense", subtype: "other_expense", parent: "5000" },
   { code: "5110", name: "Clergy education & formation", type: "expense", subtype: "personnel", parent: "5000" },
   { code: "5120", name: "Clergy medical care & insurance", type: "expense", subtype: "personnel", parent: "5000" },
 ];

@@ -49,6 +49,18 @@ Phase 3 (priests' portal, clergy status, allowances) adds:
 
 `npm run db:seed:clergy` adds this demo data to an existing demo database (needs the welfare demo data); `asst.stjoseph@mwangaza.demo` gets the Priest role.
 
+### Phase 4: invoices, bills, budgets and QuickBooks files
+
+- **Invoices** (`/finance/receivables`): prepared by one person, approved by another. Approval posts Dr receivable, Cr income. Lines can charge part of a period, by days. Receipts post at once; debts are followed up with notes, or written off with a second approval.
+- **Bills** (`/finance/payables`): entered from registered suppliers, approved (posts Dr expense, Cr payable), then a payment is requested, approved by someone who did not touch the bill, and recorded once the money has been sent. Church OS never moves money.
+- **Ageing and statements**: by days past due, compared with the ledger's control account; `/finance/accounts` is one party's running account.
+- **Yearly budgets** (`/finance/budgets`): spread by month, optionally reduced for months left out. Approving an expense budget creates the monthly limits that spending requests are checked against.
+- **Insurance premiums** are entered in the books from Bills to pay > Insurance to post.
+- **QuickBooks** (`/accounting/journals?tab=quickbooks`): posted journals as an Online CSV or a Desktop IIF file. Not yet tried in a real QuickBooks company.
+- Each set of books must name its receivable, payable and insurance accounts under Chart of accounts > Posting mappings. `npm run db:seed:posting` does this for the demo.
+- Posted invoices and payments are never edited: void them, which posts the opposite entry in an open month.
+- Not included: VAT and withholding tax, sending invoices to eTIMS (the number is typed in), other currencies, advance payments, and revising an approved budget.
+
 ## Status before the refactor: Phase 1 (Foundation) built; Phase 2 started (accounting core, collections)
 
 | Area | State |

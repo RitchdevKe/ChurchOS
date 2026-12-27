@@ -99,6 +99,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
               {j.source_module === "collections" && j.source_record_id && <li>From <Link href={`/finance/collections/${j.source_record_id}`} className="font-bold text-ocean underline">the collection batch</Link></li>}
               {j.source_module === "welfare" && j.source_record_id && <li>From <Link href={`/welfare/expenses/${j.source_record_id}`} className="font-bold text-ocean underline">the welfare expense</Link></li>}
               {j.source_module === "fleet_leasing" && j.source_record_id && <li>From <Link href={`/fleet/leases/${j.source_record_id}`} className="font-bold text-ocean underline">the vehicle lease</Link></li>}
+              {(j.source_module === "receivables" || j.source_module === "payables") && j.source_record_id && <li>From <Link href={`/finance/source/${j.source_record_id}`} className="font-bold text-ocean underline">the {j.source_module === "receivables" ? "invoice or receipt" : "bill or payment"}</Link></li>}
+              {j.source_module === "fleet_insurance" && <li>From <Link href="/fleet/insurance" className="font-bold text-ocean underline">a vehicle insurance payment</Link></li>}
               {original && <li>Reverses <Link href={`/accounting/journals/${original.id}`} className="font-bold text-ocean underline">{original.number}</Link></li>}
               {reversal && <li>{reversal.status === "posted" ? "Reversed by" : "Reversal pending:"} <Link href={`/accounting/journals/${reversal.id}`} className="font-bold text-ocean underline">{reversal.number ?? "awaiting approval"}</Link></li>}
             </ol>

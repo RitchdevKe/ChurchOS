@@ -151,6 +151,8 @@ export async function voidPremiumPayment(paymentId: string, _: ActionResult, for
     if (!x) throw new UserError("That payment does not exist.");
     const p = await payablePolicy(tx, x.policy_id);
     assertCan(ctx.principal, "fleet.insurance.create", { orgUnitId: p.org_unit_id });
+    const [posted] = await tx<{ number: string }[]>`SELECT j.number FROM insurance_payments x JOIN journals j ON j.id = x.journal_id WHERE x.id = ${paymentId} AND j.reversed_by IS NULL`;
+    if (posted) throw new UserError(`This payment is in the books as ${posted.number}. The accountant reverses that entry first, then you can void it.`);
     const done = await tx`UPDATE insurance_payments SET voided_at = now(), voided_by = ${ctx.user.id}, void_reason = ${reason}
                            WHERE id = ${paymentId} AND voided_at IS NULL RETURNING id`;
     if (!done.length) throw new UserError("That payment is already void.");

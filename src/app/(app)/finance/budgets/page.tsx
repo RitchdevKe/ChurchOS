@@ -4,6 +4,7 @@ import { FeaturePage } from "@/components/FeaturePage";
 import { Card, Field, NoAccess, btnMint } from "@/components/ui";
 import { Select } from "@/app/(app)/fleet/_sections/fields";
 import { BudgetTable } from "../../expenditure/BudgetTable";
+import { AnnualSection } from "../_sections/Annual";
 import { createBudget } from "../../expenditure/actions";
 import { requireContext } from "@/lib/auth/session";
 import { withTenant } from "@/lib/db";
@@ -15,8 +16,8 @@ const view = "finance.budget.view";
 const create = "finance.budget.create";
 const options = (rows: Choice[]) => rows.map(({ id, name }) => ({ value: id, label: name }));
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ tab?: string; fe?: string }> }) {
-  const [ctx, { tab, fe }] = await Promise.all([requireContext(), searchParams]);
+export default async function Page({ searchParams }: { searchParams: Promise<{ tab?: string; fe?: string; year?: string }> }) {
+  const [ctx, { tab, fe, year }] = await Promise.all([requireContext(), searchParams]);
   const p = ctx.principal;
   if (!can(p, view)) return <NoAccess />;
   const { rows, books, selected, fields } = await withTenant({ tenantId: ctx.tenant.id, userId: ctx.user.id }, async (tx) => {
@@ -41,6 +42,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   });
   const canPrepare = fields && fields.periods.length > 0 && fields.funds.length > 0 && fields.accounts.length > 0;
   return <FeaturePage moduleSlug="finance" subSlug="budgets" tab={tab} keep={{ fe }} sections={{
+    annual: () => <AnnualSection fe={fe} year={year} />,
     variance: () => <div className="space-y-5">
       {books.length > 0 && <Card>
         <form className="flex flex-wrap items-end gap-3">

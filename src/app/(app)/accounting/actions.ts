@@ -409,6 +409,7 @@ export async function reverseJournal(journalId: string, _: ActionResult, form: F
     if (j.status !== "posted") throw new UserError("Only a posted journal can be reversed.");
     if (j.reversed_by) throw new UserError("This journal has already been reversed.");
     if (j.source_module === "reversal") throw new UserError("A reversal is not reversed again; post a new journal instead.");
+    if (j.source_module === "receivables" || j.source_module === "payables") throw new UserError("Void the invoice, bill or payment instead. That corrects the books and the balance together.");
     if (v.reversalDate < j.journal_date) throw new UserError("A reversal cannot be dated before the original journal.");
     const [pending] = await tx`SELECT 1 FROM journals WHERE reversal_of = ${journalId} AND status IN ('draft','submitted')`;
     if (pending) throw new UserError("A reversal of this journal is already waiting for approval.");

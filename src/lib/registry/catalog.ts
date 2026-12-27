@@ -118,6 +118,14 @@ export const TABLE_TRACE: Record<string, Trace> = {
   collection_lines: { via: [["batch_id", "collection_batches"]] },
   collection_batch_events: { via: [["batch_id", "collection_batches"]] },
 
+  invoices: { via: [["financial_entity_id", "financial_entity"], ["party_id", "registrations"], ["created_by", "user"], ["decided_by", "user"], ["voided_by", "user"], ["expense_request_id", "expense_requests"]] },
+  invoice_lines: { via: [["invoice_id", "invoices"], ["account_id", "ledger_accounts"], ["fund_id", "fund"]] },
+  invoice_payments: { via: [["financial_entity_id", "financial_entity"], ["party_id", "registrations"], ["account_id", "ledger_accounts"], ["created_by", "user"], ["decided_by", "user"], ["paid_by", "user"], ["voided_by", "user"]] },
+  invoice_payment_lines: { via: [["payment_id", "invoice_payments"], ["invoice_id", "invoices"]] },
+  invoice_followups: { via: [["invoice_id", "invoices"], ["created_by", "user"]] },
+  annual_budgets: { via: [["financial_entity_id", "financial_entity"], ["fund_id", "fund"], ["account_id", "ledger_accounts"], ["owner_id", "user"], ["approved_by", "user"]] },
+  annual_budget_months: { via: [["annual_budget_id", "annual_budgets"], ["period_id", "accounting_periods"]] },
+
   // Assets
   property_leases: { via: [["property_id", "property"]] },
   property_valuations: { via: [["property_id", "property"]] },
@@ -132,7 +140,7 @@ export const TABLE_TRACE: Record<string, Trace> = {
   vehicle_valuations: { via: [["vehicle_id", "vehicle"]] },
   vehicle_positions: { via: [["vehicle_id", "vehicle"]] },
   insurance_policies: { via: [["vehicle_id", "vehicle"]] },
-  insurance_payments: { via: [["policy_id", "insurance_policies"], ["created_by", "user"]] },
+  insurance_payments: { via: [["policy_id", "insurance_policies"], ["created_by", "user"], ["financial_entity_id", "financial_entity"]] },
   insurance_claims: { via: [["vehicle_id", "vehicle"], ["policy_id", "insurance_policies"]] },
   claim_events: { via: [["claim_id", "insurance_claims"]] },
   driver_licences: { via: [["driver_id", "driver"]] },
@@ -182,6 +190,8 @@ export const TABLE_LABEL: Record<string, string> = {
   policy_rules: "Rules & rates", integrations: "Integrations", ledger_accounts: "Ledger accounts",
   posting_mappings: "Posting mappings", accounting_periods: "Accounting periods", period_events: "Period events",
   expense_budgets: "Expense budgets", expense_requests: "Expense requests",
+  invoices: "Invoices and bills", invoice_lines: "Invoice lines", invoice_payments: "Receipts and payments", invoice_payment_lines: "What payments settled",
+  invoice_followups: "Debt follow-up", annual_budgets: "Yearly budgets", annual_budget_months: "Budget months",
   journals: "Journals", journal_lines: "Journal lines", collection_categories: "Collection categories",
   collection_batches: "Collection batches", collection_lines: "Collection lines", collection_batch_events: "Collection batch events",
   property_leases: "Leases", property_valuations: "Property valuations", asset_documents: "Asset documents",

@@ -11,6 +11,7 @@ export type Budget = {
   period: string;
   period_status: string;
   fund: string;
+  fund_id: string;
   account_id: string;
   account: string;
   account_active: boolean;
@@ -33,7 +34,7 @@ export const availableMinor = (b: Budget) =>
 export function budgets(tx: Tx, id?: string) {
   return tx<Budget[]>`
     SELECT b.id, b.financial_entity_id, e.reporting_org_unit_id, e.name AS entity, p.name AS period,
-           p.status AS period_status, f.name AS fund, a.id AS account_id, a.code || ' ' || a.name AS account,
+           p.status AS period_status, f.name AS fund, b.fund_id, a.id AS account_id, a.code || ' ' || a.name AS account,
            (a.status = 'active' AND a.account_type = 'expense' AND a.is_postable AND f.status = 'active'
              AND e.status = 'active' AND e.reporting_currency = 'KES') AS account_active,
            u.display_name AS owner, b.owner_id, reviewer.display_name AS approver,
@@ -58,6 +59,8 @@ export function budgets(tx: Tx, id?: string) {
       LEFT JOIN LATERAL (
         SELECT sum(r.amount_minor) AS total FROM expense_requests r
          WHERE r.budget_id = b.id AND r.tenant_id = b.tenant_id AND r.withdrawn_at IS NULL
+           -- Once its bill is approved the cost is a posted expense, so it is no longer held as well.
+           AND NOT EXISTS (SELECT 1 FROM invoices i WHERE i.expense_request_id = r.id AND i.status = 'approved')
       ) reservations ON true
      WHERE (${id ?? null}::uuid IS NULL OR b.id = ${id ?? null}::uuid)
      ORDER BY p.start_date DESC, e.name, f.name, a.code`;

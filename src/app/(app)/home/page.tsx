@@ -1,6 +1,6 @@
 import Link from "next/link";
 import {
-  BookOpen, CarFront, Church, ClipboardList, HeartHandshake, Inbox, Landmark, Receipt, Send, Settings, ShieldCheck, SquareCheckBig, Truck, Users, Wallet, type LucideIcon,
+  BookOpen, CarFront, Church, ClipboardList, FileText, HeartHandshake, Inbox, Landmark, Receipt, ReceiptText, Send, Settings, ShieldCheck, SquareCheckBig, Truck, Users, Wallet, type LucideIcon,
 } from "lucide-react";
 import { requireContext } from "@/lib/auth/session";
 import { withTenant } from "@/lib/db";
@@ -40,6 +40,8 @@ export default async function Page() {
     { href: can(p, "welfare.study.view") ? "/welfare" : "/welfare/health-insurance", label: "Welfare", icon: HeartHandshake,
       show: can(p, "welfare.study.view") || can(p, "welfare.health.view") },
     { href: "/finance/collections", label: "Collections", icon: Wallet, show: can(p, "finance.collection.view") },
+    { href: "/finance/receivables", label: "Invoices", icon: FileText, show: can(p, "finance.receivable.view") },
+    { href: "/finance/payables", label: "Bills to pay", icon: ReceiptText, show: can(p, "finance.payable.view") },
     { href: "/expenditure/requests", label: "Expenses", icon: Receipt, show: can(p, "expenditure.request.view") },
     { href: "/finance/budgets", label: "Budgets", icon: Landmark, show: can(p, "finance.budget.view") },
     { href: "/accounting/journals", label: "Accounts", icon: BookOpen, show: can(p, "accounting.journal.view") },

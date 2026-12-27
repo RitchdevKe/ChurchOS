@@ -1,5 +1,6 @@
 import "dotenv/config";
 import postgres from "postgres";
+import { seedRegistrationRegisters } from "./lib/seed-registration-registers";
 import { seedPostingMappings } from "./lib/seed-posting";
 
 /** Add the welfare and leasing posting mappings (and any new template accounts) to an EXISTING demo database. */
@@ -18,8 +19,9 @@ async function main() {
       const [acc] = await t<{ id: string }[]>`SELECT id FROM users WHERE tenant_id = ${T1} AND email = 'accountant@mwangaza.demo'`;
       if (!acc || !fe["FE-CURIA"]) throw new Error("The demo diocese is missing expected records.");
       await seedPostingMappings(t, { T1, fes: { curia: fe["FE-CURIA"], stJoseph: fe["FE-SJ"] }, by: acc.id });
+      await seedRegistrationRegisters(t as unknown as Parameters<typeof seedRegistrationRegisters>[0], T1);
     });
-    console.log("Added posting mappings for welfare payments and lease income (Curia and St. Joseph books). Existing mappings were kept.");
+    console.log("Added posting mappings for welfare, leasing, invoices, bills and vehicle insurance (Curia and St. Joseph books), and the demo supplier. Existing mappings were kept.");
   } finally {
     await sql.end();
   }

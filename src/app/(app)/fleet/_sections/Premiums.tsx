@@ -34,7 +34,7 @@ export async function PremiumsSection() {
 
   return (
     <div className="space-y-5">
-      <SectionIntro text="The premium on each policy, every payment made towards it and the balance. This records payments already made to the insurer; it does not move money or post to the accounts." />
+      <SectionIntro text="The premium on each policy, every payment made towards it and the balance. This records payments already made to the insurer; it does not move money. The accountant enters each payment in the books under Bills to pay > Insurance to post." />
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <Stat label="Balance owing" value={plain(sum(open, (r) => r.balance))} hint={`KES, ${open.length} ${open.length === 1 ? "policy" : "policies"}`} />
         <Stat label="Overdue" value={plain(sum(overdue, (r) => r.balance))} hint={`KES, ${overdue.length} ${overdue.length === 1 ? "policy" : "policies"}`} />

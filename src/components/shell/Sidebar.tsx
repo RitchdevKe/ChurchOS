@@ -30,7 +30,7 @@ export function Sidebar({
   if (!open) return null;
 
   return (
-    <aside className="fixed left-0 top-[61px] bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 flex w-[min(300px,88vw)] sm:top-[69px] lg:w-[232px] shrink-0 flex-col overflow-hidden rounded-r-2xl border-[4px] border-mint bg-ocean-900 text-ice shadow-xl shadow-ocean/20 lg:sticky lg:bottom-auto lg:h-[calc(100vh-69px)]">
+    <aside className="print:hidden fixed left-0 top-[61px] bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 flex w-[min(300px,88vw)] sm:top-[69px] lg:w-[232px] shrink-0 flex-col overflow-hidden rounded-r-2xl border-[4px] border-mint bg-ocean-900 text-ice shadow-xl shadow-ocean/20 lg:sticky lg:bottom-auto lg:h-[calc(100vh-69px)]">
       <nav aria-label="Menu" className="ocean-scroll min-h-0 flex-1 overflow-y-auto px-2 py-3">
         <ul className="mb-3 space-y-0.5 border-b border-ocean pb-3">
           {shortcuts.map((s) => {

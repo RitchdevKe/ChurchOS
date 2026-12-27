@@ -6,11 +6,13 @@ import { audit } from "@/lib/audit/log";
 import { ForbiddenError } from "@/lib/rbac/authz";
 import { canOnEntity, type Entity } from "@/lib/accounting/queries";
 import { LEASE_INCOME_KEYS, LEASE_METHOD_KEYS, WELFARE_METHOD_KEYS } from "@/lib/accounting/source-posting";
+import { PREMIUM_KEYS } from "@/lib/finance/premium-posting";
 import { CATEGORY_LABEL } from "@/lib/welfare/catalog";
 import type { ActionResult } from "@/components/ActionForm";
 
 /** Which keys each module accepts, and which account types each key may use. */
-const RULES: Record<"welfare" | "fleet_leasing", { keys: Set<string>; types: (key: string) => string[]; why: (key: string) => string; label: string }> = {
+export type MappedModule = "welfare" | "fleet_leasing" | "receivables" | "payables" | "fleet_insurance";
+const RULES: Record<MappedModule, { keys: Set<string>; types: (key: string) => string[]; why: (key: string) => string; label: string }> = {
   welfare: {
     label: "welfare",
     keys: new Set([...Object.keys(CATEGORY_LABEL).map((c) => `category:${c}`), ...WELFARE_METHOD_KEYS.map((m) => `method:${m}`)]),
@@ -23,9 +25,16 @@ const RULES: Record<"welfare" | "fleet_leasing", { keys: Set<string>; types: (ke
     types: (k) => (k.startsWith("method:") ? ["asset"] : ["income", "liability", "net_assets"]),
     why: (k) => (k.startsWith("method:") ? "Money received goes to an asset account (bank, cash or M-Pesa)." : "Lease income posts to an income account, or a liability when it is held for an association."),
   },
+  receivables: { label: "invoices", keys: new Set(["control:account"]), types: () => ["asset"], why: () => "What customers owe is an asset account." },
+  payables: { label: "bills", keys: new Set(["control:account"]), types: () => ["liability"], why: () => "What is owed to suppliers is a liability account." },
+  fleet_insurance: {
+    label: "vehicle insurance", keys: new Set(PREMIUM_KEYS),
+    types: (k) => (k === "category:premium" ? ["expense", "asset"] : k === "method:premium_finance" ? ["liability"] : ["asset"]),
+    why: (k) => (k === "category:premium" ? "Premiums post to an expense account (or an asset, such as a prepayment)." : k === "method:premium_finance" ? "Premium finance is a loan, so it is a liability account." : "A payment comes out of an asset account (bank, cash or M-Pesa)."),
+  },
 };
 
-export async function saveSourceMappings(module: "welfare" | "fleet_leasing", entityId: string, _: ActionResult, form: FormData): Promise<ActionResult> {
+export async function saveSourceMappings(module: MappedModule, entityId: string, _: ActionResult, form: FormData): Promise<ActionResult> {
   const rule = RULES[module];
   if (!rule) return { error: "Unknown module." };
   return settingsAction("accounting.account.configure", ["/accounting/chart-of-accounts"], async (ctx, tx) => {

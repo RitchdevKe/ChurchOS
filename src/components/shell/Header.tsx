@@ -13,7 +13,7 @@ export function Header({
   tenant, user, onToggle, sidebarOpen, unread = 0,
 }: { unread?: number; tenant: ShellTenant; user: ShellUser; onToggle: () => void; sidebarOpen: boolean }) {
   return (
-    <header className="sticky top-0 z-30 rounded-b-3xl border-2 border-t-0 border-b-[5px] border-mint bg-ocean-900 text-white shadow-lg shadow-mint/20">
+    <header className="print:hidden sticky top-0 z-30 rounded-b-3xl border-2 border-t-0 border-b-[5px] border-mint bg-ocean-900 text-white shadow-lg shadow-mint/20">
       <div className="flex h-14 items-center gap-2 px-2 sm:h-16 sm:gap-3 sm:px-5">
         <button
           type="button" onClick={onToggle} aria-label={sidebarOpen ? "Hide menu" : "Show menu"} aria-expanded={sidebarOpen}

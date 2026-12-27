@@ -19,7 +19,7 @@ export function BottomNav({ waiting, canRequest, menuOpen, onMenu, onNavigate }:
   ];
   const cell = "relative flex min-h-16 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-bold";
   return (
-    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 flex border-t-[3px] border-mint bg-ocean-900 pb-[env(safe-area-inset-bottom)] text-ice lg:hidden">
+    <nav aria-label="Main" className="print:hidden fixed inset-x-0 bottom-0 z-30 flex border-t-[3px] border-mint bg-ocean-900 pb-[env(safe-area-inset-bottom)] text-ice lg:hidden">
       {items.map((i) => (
         <Link key={i.href} href={i.href} onClick={onNavigate} aria-current={i.active ? "page" : undefined}
           className={`${cell} ${i.active && !menuOpen ? "text-mint" : "text-ice/80"}`}>

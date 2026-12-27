@@ -7,6 +7,7 @@ import { saveCollectionMappings } from "@/app/(app)/finance/actions";
 import { saveSourceMappings } from "@/app/(app)/accounting/mapping-actions";
 import { LEASE_INCOME_KEYS, LEASE_METHOD_KEYS, WELFARE_METHOD_KEYS } from "@/lib/accounting/source-posting";
 import { EDUCATION_CATEGORIES, HEALTH_CATEGORIES, PAYMENT_METHODS as WELFARE_METHODS } from "@/lib/welfare/catalog";
+import { PAYMENT_METHODS as PREMIUM_METHODS } from "@/lib/fleet/premiums";
 import { RECEIPT_METHODS } from "@/lib/fleet/leasing";
 import { BooksPicker, NoBooks, booksCtx } from "./common";
 
@@ -23,10 +24,11 @@ export async function MappingsSection({ fe }: { fe?: string }) {
     mappings: await collectionMappings(tx, entity.id),
     others: await tx<{ source_module: string; mapping_key: string; account_id: string; fund_id: string | null }[]>`
       SELECT source_module, mapping_key, account_id, fund_id FROM posting_mappings
-       WHERE financial_entity_id = ${entity.id} AND source_module IN ('welfare', 'fleet_leasing')`,
+       WHERE financial_entity_id = ${entity.id} AND source_module IN ('welfare', 'fleet_leasing', 'receivables', 'payables', 'fleet_insurance')`,
   }));
   const other = (module: string) => new Map(data.others.filter((m) => m.source_module === module).map((m) => [m.mapping_key, m]));
-  const wmap = other("welfare"), lmap = other("fleet_leasing");
+  const wmap = other("welfare"), lmap = other("fleet_leasing"), imap = other("fleet_insurance");
+  const liabilities = data.accounts.filter((a) => a.account_type === "liability");
   const expenseAccts = data.accounts.filter((a) => ["expense", "asset"].includes(a.account_type));
   const canEdit = may("accounting.account.configure");
   const map = new Map(data.mappings.map((m) => [m.mapping_key, m]));
@@ -85,6 +87,30 @@ export async function MappingsSection({ fe }: { fe?: string }) {
               </table>
             </div>
             <p className="mt-2 text-xs text-ink/60">Use a liability account for money held for someone else, such as Peter&apos;s Pence held for remittance to the Diocese.</p>
+          </Card>
+        </ActionForm>
+      )}
+      {data.accounts.length > 0 && (
+        <div className="grid gap-5 lg:grid-cols-2">
+          <Card title="Invoices: what customers owe">
+            <p className="mb-3 text-sm text-ink/70">Approved invoices are added to this account and money received is taken off it.</p>
+            <ActionForm action={saveSourceMappings.bind(null, "receivables", entity.id)} submitLabel="Save" resetOnSuccess={false} readOnly={!canEdit}>{sel("map[control:account]", assets, other("receivables").get("control:account")?.account_id)}</ActionForm>
+          </Card>
+          <Card title="Bills: what we owe suppliers">
+            <p className="mb-3 text-sm text-ink/70">Approved bills are added to this account and payments are taken off it.</p>
+            <ActionForm action={saveSourceMappings.bind(null, "payables", entity.id)} submitLabel="Save" resetOnSuccess={false} readOnly={!canEdit}>{sel("map[control:account]", liabilities, other("payables").get("control:account")?.account_id)}</ActionForm>
+          </Card>
+        </div>
+      )}
+      {data.accounts.length > 0 && (
+        <ActionForm action={saveSourceMappings.bind(null, "fleet_insurance", entity.id)} submitLabel="Save insurance mappings" resetOnSuccess={false} readOnly={!canEdit}>
+          <Card title="Vehicle insurance: premiums paid">
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              <div><p className="mb-1 text-xs font-bold uppercase tracking-wider text-ocean/80">Premium cost</p>{sel("map[category:premium]", expenseAccts, imap.get("category:premium")?.account_id)}</div>
+              {Object.entries(PREMIUM_METHODS).map(([m, label]) => (
+                <div key={m}><p className="mb-1 text-xs font-bold uppercase tracking-wider text-ocean/80">Paid by {label}</p>{sel(`map[method:${m}]`, m === "premium_finance" ? liabilities : assets, imap.get(`method:${m}`)?.account_id)}</div>
+              ))}
+            </div>
           </Card>
         </ActionForm>
       )}
