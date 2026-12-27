@@ -2,18 +2,12 @@ import { requireContext } from "@/lib/auth/session";
 import { withTenant } from "@/lib/db";
 import { can } from "@/lib/rbac/authz";
 import { audit } from "@/lib/audit/log";
+import { csvCell as cell } from "@/lib/csv";
 import { auditFilters, auditSnapshot, queryAudit } from "@/lib/settings/audit-query";
 
 export const dynamic = "force-dynamic";
 
 const MAX_ROWS = 50_000;
-
-/** CSV-safe cell: quoted, and formula-leading characters neutralised (CSV injection). */
-function cell(v: unknown) {
-  let s = v == null ? "" : typeof v === "string" ? v : v instanceof Date ? v.toISOString() : JSON.stringify(v);
-  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
-  return `"${s.replace(/"/g, '""')}"`;
-}
 
 export async function GET(req: Request) {
   const ctx = await requireContext();

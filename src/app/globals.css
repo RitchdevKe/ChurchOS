@@ -24,6 +24,8 @@
 }
 
 html, body { background: var(--color-ice); color: var(--color-ink); }
+/* Pages open below the sticky header. */
+html { scroll-padding-top: 5.5rem; }
 
 /* Ocean scrollbar (sidebar and anywhere .ocean-scroll is applied) */
 .ocean-scroll { scrollbar-width: thin; scrollbar-color: var(--color-mint) var(--color-ocean-950); }

@@ -11,7 +11,9 @@ import { LiveToggle } from "@/components/LiveToggle";
 import { Badge, Card, Field, NoAccess, btnDanger, btnGhost, btnMint, inputCls, labelCls } from "@/components/ui";
 import { bulkRolePermissions, toggleRolePermission, toggleUserPermission, updateRoleDetails } from "../access-actions";
 
-const MODULE_LABEL = Object.fromEntries(MODULES.map((m) => [m.permPrefix, m.label]));
+// Service requests belong to every department, so they are not a menu module of their own.
+const PERMISSION_MODULES = [{ value: "requests", label: "Service requests" }, ...MODULES.map((m) => ({ value: m.permPrefix, label: m.label }))];
+const MODULE_LABEL = Object.fromEntries(PERMISSION_MODULES.map((m) => [m.value, m.label]));
 const ACTION_LABEL: Record<string, string> = { edit_draft: "edit draft", administer: "administer" };
 
 export default async function PermissionsSection({ role, user, module, action, q }: {
@@ -72,7 +74,7 @@ export default async function PermissionsSection({ role, user, module, action, q
             <label className={labelCls} htmlFor="module">Module</label>
             <select id="module" name="module" defaultValue={module ?? ""} className={inputCls}>
               <option value="">All modules</option>
-              {MODULES.map((m) => <option key={m.id} value={m.permPrefix}>{m.label}</option>)}
+              {PERMISSION_MODULES.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
             </select>
           </div>
           <div>

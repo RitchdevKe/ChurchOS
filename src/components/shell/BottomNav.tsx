@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CarFront, ClipboardList, House, Menu, SquareCheckBig, type LucideIcon } from "lucide-react";
+import { CirclePlus, ClipboardList, House, Menu, SquareCheckBig, type LucideIcon } from "lucide-react";
 
 /** Phone bottom bar: the daily actions within reach of a thumb. */
 export function BottomNav({ waiting, canRequest, menuOpen, onMenu, onNavigate }: {
@@ -12,7 +12,7 @@ export function BottomNav({ waiting, canRequest, menuOpen, onMenu, onNavigate }:
   const items: { href: string; label: string; icon: LucideIcon; count?: number; active: boolean }[] = [
     { href: "/home", label: "Home", icon: House, active: pathname === "/home" },
     ...(canRequest ? [
-      { href: "/requests/vehicle", label: "Request", icon: CarFront, active: pathname === "/requests/vehicle" },
+      { href: "/requests/new", label: "Request", icon: CirclePlus, active: ["/requests/new", "/requests/vehicle", "/requests/service/new"].includes(pathname) },
       { href: "/requests", label: "My requests", icon: ClipboardList, active: pathname === "/requests" },
     ] : []),
     { href: "/approvals", label: "Approvals", icon: SquareCheckBig, count: waiting, active: pathname === "/approvals" },

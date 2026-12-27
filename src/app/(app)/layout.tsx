@@ -3,6 +3,7 @@ import { signOutAction } from "@/lib/auth/actions";
 import { withTenant } from "@/lib/db";
 import { menuFor } from "@/lib/modules";
 import { can, canAccessModule } from "@/lib/rbac/authz";
+import { SERVICE } from "@/lib/requests/service";
 import { noticeCounts } from "@/lib/notifications";
 import { AppShell } from "@/components/shell/AppShell";
 
@@ -39,7 +40,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <AppShell
-      nav={nav} counts={counts} canRequest={can(p, "fleet.trip.create")}
+      nav={nav} counts={counts} canRequest={can(p, "fleet.trip.create") || can(p, SERVICE.create)}
+      hasDesk={can(p, SERVICE.work) || can(p, SERVICE.view) || can(p, SERVICE.decide)}
       user={{ displayName: ctx.user.displayName, email: ctx.user.email, initials: initials(ctx.user.displayName) }}
       tenant={{ name: ctx.tenant.name, scopeLabel, dateLabel, logoUrl: ctx.tenant.logoVersion ? `/api/branding/logo?v=${ctx.tenant.logoVersion}` : null }}
       signOut={signOutAction}

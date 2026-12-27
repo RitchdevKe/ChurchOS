@@ -1,12 +1,14 @@
 import Link from "next/link";
 import {
-  BookOpen, CarFront, ClipboardList, HeartHandshake, Landmark, Receipt, Settings, ShieldCheck, SquareCheckBig, Truck, Users, Wallet, type LucideIcon,
+  BookOpen, CarFront, Church, ClipboardList, HeartHandshake, Inbox, Landmark, Receipt, Send, Settings, ShieldCheck, SquareCheckBig, Truck, Users, Wallet, type LucideIcon,
 } from "lucide-react";
 import { requireContext } from "@/lib/auth/session";
 import { withTenant } from "@/lib/db";
 import { can } from "@/lib/rbac/authz";
 import { myApprovals } from "@/lib/approvals";
 import { listTrips } from "@/lib/fleet/ops-queries";
+import { SERVICE, listService } from "@/lib/requests/service";
+import { ServiceCards } from "@/components/ServiceCards";
 import { ApprovalList } from "@/components/ApprovalList";
 import { TripCards } from "@/components/TripCards";
 
@@ -18,18 +20,23 @@ export default async function Page() {
   const ctx = await requireContext();
   const p = ctx.principal;
   const canRequest = can(p, "fleet.trip.create");
-  const { approvals, trips } = await withTenant({ tenantId: ctx.tenant.id, userId: ctx.user.id }, async (tx) => ({
+  const canAsk = can(p, SERVICE.create);
+  const { approvals, trips, asked } = await withTenant({ tenantId: ctx.tenant.id, userId: ctx.user.id }, async (tx) => ({
     approvals: await myApprovals(tx, p),
     trips: canRequest ? await listTrips(tx, p, { mine: true, limit: 3 }) : [],
+    asked: canAsk ? await listService(tx, p, { mine: true, limit: 3 }) : [],
   }));
   const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: ctx.tenant.timezone, hour: "2-digit", hourCycle: "h23" }).format(new Date()));
   const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   const tiles: Tile[] = [
     { href: "/requests/vehicle", label: "Request a vehicle", icon: CarFront, show: canRequest },
+    { href: "/requests/service/new", label: "Ask a department", icon: Send, show: canAsk },
     { href: "/approvals", label: "Approvals", icon: SquareCheckBig, show: true, count: approvals.length },
-    { href: "/requests", label: "My requests", icon: ClipboardList, show: canRequest },
+    { href: "/requests", label: "My requests", icon: ClipboardList, show: canRequest || canAsk },
+    { href: "/requests/desk", label: "Department desk", icon: Inbox, show: can(p, SERVICE.work) || can(p, SERVICE.view) || can(p, SERVICE.decide) },
     { href: "/fleet?tab=vehicles", label: "Vehicles", icon: Truck, show: can(p, "fleet.vehicle.view") },
     { href: "/fleet/insurance", label: "Insurance", icon: ShieldCheck, show: can(p, "fleet.insurance.view") },
+    { href: "/welfare/clergy", label: "Priests", icon: Church, show: can(p, "welfare.clergy.view") },
     { href: can(p, "welfare.study.view") ? "/welfare" : "/welfare/health-insurance", label: "Welfare", icon: HeartHandshake,
       show: can(p, "welfare.study.view") || can(p, "welfare.health.view") },
     { href: "/finance/collections", label: "Collections", icon: Wallet, show: can(p, "finance.collection.view") },
@@ -68,10 +75,11 @@ export default async function Page() {
           <ApprovalList rows={approvals.slice(0, 3)} tz={ctx.tenant.timezone} />
         </section>
       )}
-      {trips.length > 0 && (
-        <section>
+      {(asked.length > 0 || trips.length > 0) && (
+        <section className="space-y-2">
           <SectionHead title="My latest requests" href="/requests" more />
-          <TripCards trips={trips} tz={ctx.tenant.timezone} />
+          {asked.length > 0 && <ServiceCards rows={asked} tz={ctx.tenant.timezone} />}
+          {trips.length > 0 && <TripCards trips={trips} tz={ctx.tenant.timezone} />}
         </section>
       )}
     </div>

@@ -86,6 +86,11 @@ export const TABLE_TRACE: Record<string, Trace> = {
   delegations: { via: [["delegator_user_id", "user"], ["delegate_user_id", "user"]] },
   user_permission_denials: { via: [["user_id", "user"]] },
   notifications: { via: [["user_id", "user"]] },
+  service_requests: { via: [["requested_by", "user"], ["department_id", "org_unit"], ["assigned_to", "user"], ["appraised_by", "user"], ["decided_by", "user"]] },
+  service_request_events: { via: [["request_id", "service_requests"], ["actor_user_id", "user"]] },
+  clergy_statuses: { via: [["person_id", "person"], ["created_by", "user"]] },
+  clergy_allowances: { via: [["person_id", "person"], ["requested_by", "user"], ["decided_by", "user"]] },
+  clergy_deaths: { via: [["person_id", "person"], ["reported_by", "user"], ["decided_by", "user"]] },
   user_invitations: { via: [["user_id", "user"], ["created_by", "user"]] },
 
   // Settings
@@ -181,7 +186,8 @@ export const TABLE_LABEL: Record<string, string> = {
   collection_batches: "Collection batches", collection_lines: "Collection lines", collection_batch_events: "Collection batch events",
   property_leases: "Leases", property_valuations: "Property valuations", asset_documents: "Asset documents",
   institution_indicators: "Institution indicators", vehicle_custodians: "Custody", vehicle_valuations: "Vehicle valuations",
-  insurance_policies: "Insurance policies", insurance_payments: "Premium payments", insurance_claims: "Insurance claims", claim_events: "Claim events",
+  service_requests: "Service requests", service_request_events: "Service request history", clergy_statuses: "Clergy status",
+  clergy_allowances: "Clergy allowances", clergy_deaths: "Deaths recorded", insurance_policies: "Insurance policies", insurance_payments: "Premium payments", insurance_claims: "Insurance claims", claim_events: "Claim events",
   driver_licences: "Driving licences", trips: "Trips", trip_events: "Trip events", fuel_entries: "Fuel",
   service_records: "Servicing", vehicle_compliance: "Inspections & documents", registrations: "Registrations",
   registration_events: "Registration events", sessions: "Sessions", vehicle_positions: "GPS positions",

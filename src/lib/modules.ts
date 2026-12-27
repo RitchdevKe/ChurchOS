@@ -149,6 +149,9 @@ export const MODULES: ModuleDef[] = [
     { slug: "health-insurance", label: "Health insurance", permission: "welfare.health.view",
       blurb: "Medical schemes the Diocese uses, who is covered and who is not, and medical bills from request to payment.", features: [
       f("cover", "Cover", 4, true), f("schemes", "Schemes", 4, true), f("bills", "Medical bills", 4, true)] },
+    { slug: "clergy", label: "Priests & allowances", permission: "welfare.clergy.view",
+      blurb: "Where each priest is in ministry, the monthly allowances approved for them, and the list HR pays from.", features: [
+      f("priests", "Priests", 4, true), f("monthly", "Monthly allowances", 4, true)] },
   ]},
 
   { id: "hr_payroll", slug: "hr-payroll", label: "HR & Payroll", icon: "Users", permPrefix: "hr_payroll", retired: true, subs: [
@@ -237,7 +240,7 @@ export const MENU_GROUPS: { id: string; label: string; icon: string; entries: Me
     { page: "dashboard/queues", label: "Finance queues" }] },
   { id: "accounts", label: "Accounts", icon: "BookOpen", entries: [
     { page: "accounting/chart-of-accounts" }, { page: "accounting/journals" }, { page: "accounting/close" }] },
-  { id: "welfare", label: "Welfare", icon: "HeartHandshake", entries: [{ page: "welfare/" }, { page: "welfare/health-insurance" }] },
+  { id: "welfare", label: "Welfare", icon: "HeartHandshake", entries: [{ page: "welfare/clergy" }, { page: "welfare/" }, { page: "welfare/health-insurance" }] },
   { id: "records", label: "People & records", icon: "Users", entries: [
     { page: "registration/people" }, { page: "registration/organisation" }, { page: "registration/financial-structure" }, { page: "registration/partners" },
     { page: "registration/registry", label: "All records" }] },

@@ -26,7 +26,13 @@ export async function resolveNotices(tx: Tx, entityType: string, entityId: strin
  * every permission, only when nobody else can. Delegates count like the person who delegated.
  */
 export async function nearestHolders(tx: Tx, permission: string, orgUnitId: string, exclude: string[] = []): Promise<string[]> {
-  const rows = await tx<{ user_id: string }[]>`
+  const all = await holders(tx, permission, orgUnitId, exclude);
+  return all.filter((h) => h.distance === all[0].distance).map((h) => h.user_id);
+}
+
+/** Every active user holding a permission on a unit, the nearest first (see nearestHolders). */
+export async function holders(tx: Tx, permission: string, orgUnitId: string, exclude: string[] = []) {
+  return tx<{ user_id: string; name: string; distance: number }[]>`
     WITH held AS (
       SELECT ra.user_id, ra.role_id, ra.scope_type, ra.scope_org_unit_id, ra.include_descendants, ra.valid_from, ra.valid_to FROM role_assignments ra
       UNION ALL
@@ -49,8 +55,7 @@ export async function nearestHolders(tx: Tx, permission: string, orgUnitId: stri
                           AND x.valid_from <= now() AND (x.valid_to IS NULL OR x.valid_to > now()))
        GROUP BY h.user_id
     )
-    SELECT user_id FROM able WHERE distance = (SELECT min(distance) FROM able)`;
-  return rows.map((r) => r.user_id);
+    SELECT a.user_id, u.display_name AS name, a.distance::int AS distance FROM able a JOIN users u ON u.id = a.user_id ORDER BY a.distance, u.display_name`;
 }
 
 export type NoticeRow = {

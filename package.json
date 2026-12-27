@@ -26,6 +26,7 @@
     "db:seed:associations": "tsx scripts/seed-associations.ts",
     "db:seed:departments": "tsx scripts/seed-departments.ts",
     "db:seed:posting": "tsx scripts/seed-posting.ts",
+    "db:seed:clergy": "tsx scripts/seed-clergy.ts",
     "diocese:create": "tsx scripts/create-diocese.ts"
   },
   "engines": {

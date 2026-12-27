@@ -2,6 +2,8 @@ import type { Tx } from "@/lib/db";
 import { entityFilter, scopeFor, type Principal } from "@/lib/rbac/authz";
 import { canSignOff, tripDecision } from "@/lib/fleet/booking";
 import { listTrips } from "@/lib/fleet/ops-queries";
+import { ALLOWANCE_KINDS, clergyApprovals } from "@/lib/clergy/clergy";
+import { listService, serviceActions } from "@/lib/requests/service";
 
 export type Approval = { id: string; kind: string; title: string; detail: string; who: string | null; since: string; amount: string | null; href: string };
 
@@ -19,6 +21,17 @@ export async function myApprovals(tx: Tx, p: Principal): Promise<Approval[]> {
   const workbook = (await listTrips(tx, p, { unsigned: true, limit: 500 })).filter((t) => canSignOff(p, t)).map((t): Approval => ({
     id: t.id, kind: "Workbook · sign-off", title: `${t.registration_no} back from ${t.destination}`, detail: `${t.requesting_unit} · ${t.number}`,
     who: t.driver, since: new Date(t.ended_at!).toISOString(), amount: null, href: `/fleet/trips/${t.id}` }));
+  const services = (await listService(tx, p, { desk: true, open: true, limit: 500 })).flatMap((r): Approval[] => {
+    const a = serviceActions(p, r);
+    const kind = a.decide ? "Service request · decide" : a.start || a.appraise ? "Service request · with you" : a.assign && r.status === "received" ? "Service request · assign" : null;
+    return kind ? [{ id: r.id, kind, title: r.subject, detail: `${r.department} · ${r.number}`, who: r.requester,
+      since: new Date(r.requested_at).toISOString(), amount: null, href: `/requests/service/${r.id}` }] : [];
+  });
+  const c = await clergyApprovals(tx, p);
+  const clergy = [
+    ...c.allowances.map((a): Approval => ({ id: a.id, kind: "Monthly allowance", title: a.person, detail: ALLOWANCE_KINDS[a.kind], who: a.who, since: a.since, amount: a.amount, href: `/welfare/clergy/${a.person_id}` })),
+    ...c.deaths.map((d): Approval => ({ id: d.id, kind: "Death reported · confirm", title: d.person, detail: "Closes their login, appointments and allowances", who: d.who, since: d.since, amount: null, href: `/welfare/clergy/${d.person_id}` })),
+  ];
   const welfare = scopeFor(p, "welfare.expense.approve");
   const journals = entityFilter(p, "accounting.journal.approve");
   const budgets = entityFilter(p, "finance.budget.approve");
@@ -40,5 +53,5 @@ export async function myApprovals(tx: Tx, p: Principal): Promise<Approval[]> {
       LEFT JOIN users u ON u.id = b.owner_id
      WHERE b.approved_by IS NULL AND b.owner_id <> ${p.userId}
        AND (${budgets.all} OR e.reporting_org_unit_id = ANY(${budgets.units}::uuid[]) OR e.id = ANY(${budgets.entities}::uuid[]))`;
-  return [...trips, ...workbook, ...rest].sort((a, b) => new Date(a.since).getTime() - new Date(b.since).getTime());
+  return [...trips, ...workbook, ...services, ...clergy, ...rest].sort((a, b) => new Date(a.since).getTime() - new Date(b.since).getTime());
 }

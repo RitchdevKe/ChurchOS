@@ -3,15 +3,15 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Bell, ChevronDown, ClipboardList, House, LogOut, SquareCheckBig, type LucideIcon } from "lucide-react";
+import { Bell, ChevronDown, ClipboardList, House, Inbox, LogOut, SquareCheckBig, type LucideIcon } from "lucide-react";
 import { Icon } from "./Icon";
 import { currentHref, under } from "./nav";
 import type { NavGroup, ShellCounts, ShellUser } from "./types";
 
 /** Sidebar: daily shortcuts, then links grouped by the work they belong to. The group in use stays open. */
 export function Sidebar({
-  nav, user, open, signOut, onNavigate, counts, canRequest,
-}: { counts: ShellCounts; canRequest: boolean; nav: NavGroup[]; user: ShellUser; open: boolean; signOut: () => Promise<void>; onNavigate: () => void }) {
+  nav, user, open, signOut, onNavigate, counts, canRequest, hasDesk,
+}: { counts: ShellCounts; canRequest: boolean; hasDesk: boolean; nav: NavGroup[]; user: ShellUser; open: boolean; signOut: () => Promise<void>; onNavigate: () => void }) {
   const pathname = usePathname();
   const current = currentHref(nav, pathname);
   const activeId = nav.find((g) => g.links.some((l) => l.href === current))?.id ?? null;
@@ -22,6 +22,7 @@ export function Sidebar({
   const shortcuts: { href: string; label: string; icon: LucideIcon; count?: number }[] = [
     { href: "/home", label: "Home", icon: House },
     ...(canRequest ? [{ href: "/requests", label: "My requests", icon: ClipboardList }] : []),
+    ...(hasDesk ? [{ href: "/requests/desk", label: "Department desk", icon: Inbox }] : []),
     { href: "/approvals", label: "Approvals", icon: SquareCheckBig, count: counts.waiting },
     { href: "/notifications", label: "Notifications", icon: Bell, count: counts.unread },
   ];
@@ -33,7 +34,7 @@ export function Sidebar({
       <nav aria-label="Menu" className="ocean-scroll min-h-0 flex-1 overflow-y-auto px-2 py-3">
         <ul className="mb-3 space-y-0.5 border-b border-ocean pb-3">
           {shortcuts.map((s) => {
-            const here = under(pathname, s.href);
+            const here = under(pathname, s.href) && !(s.href === "/requests" && under(pathname, "/requests/desk"));
             return (
               <li key={s.href}>
                 <Link href={s.href} onClick={onNavigate} aria-current={here ? "page" : undefined}

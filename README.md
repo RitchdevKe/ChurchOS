@@ -35,6 +35,20 @@ Phase 2 (vehicles and insurance) adds:
   one-time sign-off by the requesting department's head (`fleet.trip.verify`), who cannot be the requester.
 - **Sidebar** grouped by the work people do (`MENU_GROUPS` in `src/lib/modules.ts`); a test keeps every page in it exactly once.
 
+Phase 3 (priests' portal, clergy status, allowances) adds:
+
+- **Service requests** (`/requests`, Department desk at `/requests/desk`): received, pending (assigned), under review, then approved or rejected.
+  The department's head assigns, the assigned person appraises (findings, recommendation, cost), and someone other than the requester and the
+  appraiser decides. Notes are for the department only unless shared; the requester never sees the appraisal. Rules in
+  `src/lib/requests/service.ts`; the database enforces them again (migration 0025). History is append-only.
+- **Priests & allowances** (Welfare): dated status per priest (ministry, studies, sabbatical, leave, retired), monthly allowances approved by a
+  second person, and a month's list as CSV for HR. Church OS does not pay allowances.
+- **Death of a priest**: one person reports, another confirms. Confirming closes the login, roles, appointments, studies, cover and allowances,
+  returns vehicles to the pool, sends back requests they were handling, and lists what a person still has to do (`src/lib/clergy/closure.ts`).
+  The steps are assumptions the Diocese has to confirm.
+
+`npm run db:seed:clergy` adds this demo data to an existing demo database (needs the welfare demo data); `asst.stjoseph@mwangaza.demo` gets the Priest role.
+
 ## Status before the refactor: Phase 1 (Foundation) built; Phase 2 started (accounting core, collections)
 
 | Area | State |

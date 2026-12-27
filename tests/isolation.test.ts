@@ -22,6 +22,7 @@ const TENANT_TABLES = [
   "registrations", "registration_events", "registration_sequences", "record_changes",
   "study_programmes", "study_reports", "medical_schemes", "medical_cover", "welfare_expenses", "welfare_expense_events",
   "associations", "vehicle_leases", "vehicle_lease_events", "vehicle_lease_receipts",
+  "service_requests", "service_request_events", "clergy_statuses", "clergy_allowances", "clergy_deaths",
 ];
 
 let data: SeedResult;
