@@ -15,12 +15,12 @@ export async function custodianOn(tx: Tx, vehicleId: string, date: string) {
   return r ?? null;
 }
 
-/** Latest odometer reading per vehicle (from trips, fuel and services). */
+/** Latest odometer reading per vehicle: the highest on its last day, as services have a date but no time. */
 export async function odometers(tx: Tx, vehicleIds: string[]) {
   if (!vehicleIds.length) return new Map<string, { reading: number; at: Date }>();
   const rows = await tx<{ vehicle_id: string; reading: number; at: Date }[]>`
     SELECT DISTINCT ON (vehicle_id) vehicle_id, reading, at FROM vehicle_odometer_readings
-     WHERE vehicle_id = ANY(${vehicleIds}::uuid[]) ORDER BY vehicle_id, at DESC, reading DESC`;
+     WHERE vehicle_id = ANY(${vehicleIds}::uuid[]) ORDER BY vehicle_id, (at AT TIME ZONE 'Africa/Nairobi')::date DESC, reading DESC, at DESC`;
   return new Map(rows.map((r) => [r.vehicle_id, { reading: r.reading, at: r.at }]));
 }
 

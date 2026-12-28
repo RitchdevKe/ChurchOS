@@ -30,8 +30,8 @@ async function as(who: string) {
 }
 const register = (o: Record<string, string>) => registerOrganisation(undefined, form({ kind: "garage", purpose: "Repairs", ...o }));
 const option = async (use: PartyUse, name: string) => (await inT((tx) => partyOptions(tx, use))).find((x) => x.name === name)?.id;
-// Not KCZ 115T: the demo has it out on a trip that began two hours ago, so a service today can clash with that reading.
-const vehicle = async () => (await inT((tx) => tx<{ id: string }[]>`SELECT id FROM vehicles WHERE registration_no = 'KCX 207L'`))[0].id;
+// The demo has this one out on a trip that began two hours ago: a service today must still be accepted.
+const vehicle = async () => (await inT((tx) => tx<{ id: string }[]>`SELECT id FROM vehicles WHERE registration_no = 'KCZ 115T'`))[0].id;
 const service = async (garage: string) => recordService(undefined, form({ vehicleId: await vehicle(), serviceDate: today, odometer: "900000", kind: "repair", garage, cost: "1000", description: "Test repair" }));
 
 beforeAll(async () => {

@@ -7,7 +7,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { closeSql, withTenant, type Tx } from "@/lib/db";
 import { can, loadPrincipal } from "@/lib/rbac/authz";
-import { listDrivers, listTrips } from "@/lib/fleet/ops-queries";
+import { listDrivers, listTrips, odometers } from "@/lib/fleet/ops-queries";
 import { loadVehicles } from "@/lib/fleet/queries";
 import { classesFor, consumption, expiryState, licenceCovers, localToIso, serviceDue, addMonths } from "@/lib/fleet/ops";
 import type { SeedResult } from "../scripts/lib/seeder";
@@ -149,6 +149,46 @@ describe("trips in the database", () => {
     const [done] = await inT((tx) => tx<{ id: string }[]>`SELECT id FROM trips WHERE status = 'completed' LIMIT 1`);
     await expect(inT((tx) => tx`UPDATE trips SET destination = 'Edited' WHERE id = ${done.id}`)).rejects.toThrow(/completed trip cannot change/);
     await expect(inT((tx) => tx`DELETE FROM trips WHERE id = ${done.id}`)).rejects.toThrow(/never deleted|permission denied/);
+  });
+});
+
+describe("a service has a date but no time", () => {
+  const D0 = "2031-03-09", D1 = "2031-03-10", D2 = "2031-03-11";
+  const bike = () => V["KMFA 345C"];
+  const fuel = (tx: Tx, at: string, odo: number) => tx`
+    INSERT INTO fuel_entries (tenant_id, party_id, vehicle_id, org_unit_id, filled_at, litres, amount_minor, odometer, station, payment_method, created_by)
+    VALUES (${T}, (SELECT party_id FROM fuel_entries LIMIT 1), ${bike()}, ${units.stJoseph}, ${at + ":00+03:00"}, 10, 180000, ${odo}, 'X', 'cash', ${U.fleetSJ})`;
+  const repair = (tx: Tx, date: string, odo: number) => tx`
+    INSERT INTO service_records (tenant_id, party_id, vehicle_id, org_unit_id, service_date, odometer, kind, garage, description, cost_minor, created_by)
+    VALUES (${T}, (SELECT party_id FROM service_records WHERE party_id IS NOT NULL LIMIT 1), ${bike()}, ${units.stJoseph}, ${date}, ${odo}, 'repair', 'X', 'Same-day test', 0, ${U.fleetSJ})`;
+  /** Runs the steps, then undoes them, so later tests see no readings from 2031. */
+  const trial = async (fn: (tx: Tx) => Promise<unknown>) => {
+    const undo = new Error("undo");
+    await inT(async (tx) => { await fn(tx); throw undo; }).catch((e) => { if (e !== undo) throw e; });
+  };
+
+  it("accepts a repair after an afternoon reading, or before a morning one, on the same day", async () => {
+    await trial(async (tx) => { await fuel(tx, `${D1}T15:00`, 500_000); await repair(tx, D1, 500_040); });
+    await trial(async (tx) => { await fuel(tx, `${D1}T09:00`, 500_000); await repair(tx, D1, 499_990); });
+  });
+  it("accepts a reading entered later for the same day, whichever side of midday", async () => {
+    await trial(async (tx) => { await repair(tx, D1, 500_040); await fuel(tx, `${D1}T15:00`, 500_000); });
+    await trial(async (tx) => { await repair(tx, D1, 500_000); await fuel(tx, `${D1}T09:00`, 500_040); });
+  });
+  it("still refuses a repair that disagrees with another day, up to midnight in Nairobi", async () => {
+    await expect(trial(async (tx) => { await fuel(tx, `${D0}T23:59`, 500_000); await repair(tx, D1, 499_999); })).rejects.toThrow(/is below the 500000 km/);
+    await expect(trial(async (tx) => { await fuel(tx, `${D2}T00:01`, 500_000); await repair(tx, D1, 500_001); })).rejects.toThrow(/is above the 500000 km/);
+    await expect(trial(async (tx) => { await repair(tx, D1, 500_000); await fuel(tx, `${D2}T08:00`, 499_999); })).rejects.toThrow(/is below the 500000 km/);
+    await expect(trial(async (tx) => { await repair(tx, D1, 500_000); await fuel(tx, `${D0}T08:00`, 500_001); })).rejects.toThrow(/is above the 500000 km/);
+  });
+  it("still checks timed readings against each other within a day", async () => {
+    await expect(trial(async (tx) => { await fuel(tx, `${D1}T09:00`, 500_000); await fuel(tx, `${D1}T15:00`, 499_999); })).rejects.toThrow(/is below/);
+  });
+  it("shows the day's highest reading as the current one", async () => {
+    await trial(async (tx) => {
+      await fuel(tx, `${D1}T15:00`, 500_000); await repair(tx, D1, 500_040);
+      expect((await odometers(tx, [bike()])).get(bike())?.reading).toBe(500_040);
+    });
   });
 });
 
