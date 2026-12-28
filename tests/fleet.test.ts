@@ -153,9 +153,9 @@ describe("history is never rewritten", () => {
   it("two policies cannot be in force for the same days, and terms cannot be edited", async () => {
     const id = await vehicle("KDA 482M");
     await expect(withTenant({ tenantId: T }, (tx) => tx`
-      INSERT INTO insurance_policies (tenant_id, vehicle_id, insurer, policy_number, cover_type, usage_class, sum_insured_minor,
+      INSERT INTO insurance_policies (tenant_id, party_id, vehicle_id, insurer, policy_number, cover_type, usage_class, sum_insured_minor,
                                       basic_premium_minor, start_date, end_date)
-      VALUES (${T}, ${id}, 'Other (demo)', 'X-1', 'comprehensive', 'private', 100, 10, ${today}, (${today}::date + 30))`)).rejects.toThrow();
+      VALUES (${T}, (SELECT party_id FROM insurance_policies LIMIT 1), ${id}, 'Other (demo)', 'X-1', 'comprehensive', 'private', 100, 10, ${today}, (${today}::date + 30))`)).rejects.toThrow(/exclusion|overlap/i);
     await expect(withTenant({ tenantId: T }, (tx) => tx`
       UPDATE insurance_policies SET basic_premium_minor = 1 WHERE vehicle_id = ${id}`)).rejects.toThrow(/immutable/);
   });

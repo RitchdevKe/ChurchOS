@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { settingsAction as assetsAction } from "@/lib/settings/run";
 import { UserError } from "@/lib/actions-util";
+import { chosenParty } from "@/lib/registration-registers";
 import { audit } from "@/lib/audit/log";
 import { assertCan } from "@/lib/rbac/authz";
 import { parseMoneyToMinor, parsePercentToBp } from "@/lib/settings/guards";
@@ -171,7 +172,7 @@ export async function recordLease(_: ActionResult, form: FormData): Promise<Acti
   const parsed = z.object({
     propertyId: z.string().uuid("Choose a property."),
     direction: z.enum(["let_out","leased_in"]),
-    counterparty: z.string().trim().min(2, "The tenant or landlord is required.").max(160),
+    counterparty: z.string({ error: "Choose a registered organisation." }).min(1, "Choose a registered organisation."),
     premises: optText(160), purpose: optText(160),
     startDate: date, endDate: optDate("end date"),
     rent: z.string().min(1, "The rent is required."),
@@ -195,15 +196,16 @@ export async function recordLease(_: ActionResult, form: FormData): Promise<Acti
     if (!pr) throw new UserError("A property with that id does not exist.");
     if (pr.status === "disposed") throw new UserError("A disposed property cannot take a new lease.");
     assertCan(ctx.principal, "assets.lease.create", { orgUnitId: pr.custodian_org_unit_id });
+    const party = await chosenParty(tx, "property_leases", v.counterparty);
     const [row] = await tx<{ id: string }[]>`
-      INSERT INTO property_leases (tenant_id, property_id, direction, counterparty, premises, purpose, start_date, end_date, rent_minor,
+      INSERT INTO property_leases (tenant_id, party_id, property_id, direction, counterparty, premises, purpose, start_date, end_date, rent_minor,
                                    rent_frequency, deposit_minor, escalation_bp, agreement_ref, created_by)
-      VALUES (app_tenant_id(), ${v.propertyId}, ${v.direction}, ${v.counterparty}, ${v.premises}, ${v.purpose}, ${v.startDate}, ${v.endDate},
+      VALUES (app_tenant_id(), ${party.id}, ${v.propertyId}, ${v.direction}, ${party.name}, ${v.premises}, ${v.purpose}, ${v.startDate}, ${v.endDate},
               ${rent.toString()}, ${v.rentFrequency}, ${deposit?.toString() ?? null}, ${escalation}, ${v.agreementRef}, ${ctx.user.id})
       RETURNING id`;
     await audit(tx, { action: "assets.lease.record", entityType: "property_leases", entityId: row.id, actorUserId: ctx.user.id,
-      details: { property_id: v.propertyId, direction: v.direction, counterparty: v.counterparty, rent_minor: rent.toString(), frequency: v.rentFrequency } });
-    return `Lease with ${v.counterparty} recorded on ${pr.code}.`;
+      details: { property_id: v.propertyId, direction: v.direction, counterparty: party.name, rent_minor: rent.toString(), frequency: v.rentFrequency } });
+    return `Lease with ${party.name} recorded on ${pr.code}.`;
   });
 }
 

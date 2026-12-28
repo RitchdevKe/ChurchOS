@@ -41,9 +41,9 @@ const year = today.slice(0, 4);
 
 async function newExpense(tx: Tx, o: { amt?: number; by?: string; cur?: string; fx?: string; programme?: string; person?: string; paidBy?: string } = {}) {
   const [r] = await tx<{ id: string }[]>`
-    INSERT INTO welfare_expenses (tenant_id, number, domain, category, person_id, programme_id, org_unit_id, financial_entity_id, description, payee,
+    INSERT INTO welfare_expenses (tenant_id, party_id, number, domain, category, person_id, programme_id, org_unit_id, financial_entity_id, description, payee,
                                   incurred_on, currency, amount_minor, fx_rate, paid_by, status, requested_by)
-    VALUES (${T}, ${"W-" + Math.random().toString(36).slice(2, 10)}, 'education', 'tuition', ${o.person ?? P["Brian Mwangi"]},
+    VALUES (${T}, (SELECT party_id FROM study_programmes ORDER BY id LIMIT 1), ${"W-" + Math.random().toString(36).slice(2, 10)}, 'education', 'tuition', ${o.person ?? P["Brian Mwangi"]},
             ${o.programme ?? S["Brian Mwangi"]}, ${dio}, ${curia}, 'Test fees', 'Test seminary', ${today}, ${o.cur ?? "KES"},
             ${String((o.amt ?? 10_000) * 100)}, ${o.fx ?? "1"}, ${o.paidBy ?? "diocese"}, ${(o.paidBy ?? "diocese") === "diocese" ? "requested" : "recorded"},
             ${o.by ?? U.welfare}) RETURNING id`;
@@ -206,10 +206,10 @@ describe("database rules for welfare expenses", () => {
 // ---------------------------------------------------------------------------
 describe("database rules for studies and cover", () => {
   it("one open programme per person; a scholarship names its sponsor", async () => {
-    await fails(/one_open/, (tx) => tx`INSERT INTO study_programmes (tenant_id, person_id, student_type, org_unit_id, institution_name, level, field, start_on, expected_end_on, funding)
-      VALUES (${T}, ${P["Brian Mwangi"]}, 'seminarian', ${dio}, 'Another seminary', 'theology', 'Theology', ${today}, '2030-06-30', 'diocese')`);
-    await fails(/sponsor/, (tx) => tx`INSERT INTO study_programmes (tenant_id, person_id, student_type, org_unit_id, institution_name, level, field, start_on, expected_end_on, funding)
-      VALUES (${T}, ${P["John Mutua"]}, 'priest', ${dio}, 'A university', 'masters', 'Theology', ${today}, '2030-06-30', 'external')`);
+    await fails(/one_open/, (tx) => tx`INSERT INTO study_programmes (tenant_id, party_id, person_id, student_type, org_unit_id, institution_name, level, field, start_on, expected_end_on, funding)
+      VALUES (${T}, (SELECT party_id FROM study_programmes ORDER BY id LIMIT 1), ${P["Brian Mwangi"]}, 'seminarian', ${dio}, 'Another seminary', 'theology', 'Theology', ${today}, '2030-06-30', 'diocese')`);
+    await fails(/sponsor/, (tx) => tx`INSERT INTO study_programmes (tenant_id, party_id, person_id, student_type, org_unit_id, institution_name, level, field, start_on, expected_end_on, funding)
+      VALUES (${T}, (SELECT party_id FROM study_programmes ORDER BY id LIMIT 1), ${P["John Mutua"]}, 'priest', ${dio}, 'A university', 'masters', 'Theology', ${today}, '2030-06-30', 'external')`);
   });
   it("a received report cannot change; reports are only marked received", async () => {
     const [r] = await inT((tx) => tx<{ id: string }[]>`SELECT id FROM study_reports WHERE submitted_on IS NOT NULL LIMIT 1`);

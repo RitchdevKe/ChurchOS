@@ -1,3 +1,4 @@
+import { PartySelect } from "@/components/PartySelect";
 import { inputCls, labelCls, Field } from "@/components/ui";
 import { BODY_TYPES, FUEL_TYPES, USAGE_LABELS } from "@/lib/fleet/catalog";
 import type { VehicleRow } from "@/lib/fleet/queries";
@@ -43,7 +44,7 @@ export function VehicleFields({ v, owners, entities, idPrefix = "" }: {
       <Field label="Engine number" name="engineNo" id={id("engineNo")} defaultValue={v?.engine_no ?? ""} />
       <Field label="Purchase date" name="purchaseDate" id={id("purchaseDate")} type="date" defaultValue={v?.purchase_date ?? ""} />
       <Field label="Purchase value (KES)" name="purchaseValue" id={id("purchaseValue")} defaultValue={toMoneyInput(v?.purchase_value_minor)} inputMode="decimal" />
-      <Field label="Supplier / dealer" name="supplier" id={id("supplier")} defaultValue={v?.supplier ?? ""} />
+      <PartySelect use="vehicles" label={v?.supplier && !v.party_id ? `Supplier / dealer (typed: ${v.supplier})` : "Supplier / dealer"} name="supplier" id={id("supplier")} defaultValue={v?.party_id} />
       <Select label="Legal owner (logbook)" name="legalOwnerId" id={id("legalOwnerId")} defaultValue={v?.legal_owner_id}
         options={owners.map((o) => ({ value: o.id, label: o.name }))} placeholder="Not recorded" hint="Who holds the logbook. Not inferred from custody." />
       <Select label="Books (financial entity)" name="financialEntityId" id={id("financialEntityId")} defaultValue={v?.financial_entity_id}

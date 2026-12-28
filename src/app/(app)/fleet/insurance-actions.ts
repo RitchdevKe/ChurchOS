@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { settingsAction as fleetAction } from "@/lib/settings/run";
 import { UserError } from "@/lib/actions-util";
+import { chosenParty } from "@/lib/registration-registers";
 import { audit } from "@/lib/audit/log";
 import { assertCan, assertNotMaker } from "@/lib/rbac/authz";
 import { parseMoneyToMinor, parsePercentToBp } from "@/lib/settings/guards";
@@ -44,7 +45,7 @@ async function custodianUnit(tx: Tx, vehicleId: string) {
 export async function recordPolicy(_: ActionResult, form: FormData): Promise<ActionResult> {
   const parsed = z.object({
     vehicleId: z.string().uuid("Choose a vehicle."),
-    insurer: z.string().trim().min(2, "An insurer is required.").max(120),
+    insurer: z.string({ error: "Choose a registered organisation." }).min(1, "Choose a registered organisation."),
     broker: optText(120),
     policyNumber: z.string().trim().min(2, "A policy number is required.").max(60),
     coverType: z.enum(["comprehensive", "tpft", "tpo"]),
@@ -68,21 +69,22 @@ export async function recordPolicy(_: ActionResult, form: FormData): Promise<Act
     const due = v.premiumDueOn ?? v.startDate;
     if (due > v.endDate || (Date.parse(v.startDate) - Date.parse(due)) / 86400_000 > 90) throw new UserError("The premium must be due between 90 days before the cover starts and the day it ends.");
     const veh = await custodianUnit(tx, v.vehicleId);
+    const insurer = await chosenParty(tx, "insurance_policies", v.insurer);
     if (v.renewsPolicyId) {
       const [prev] = await tx`SELECT 1 FROM insurance_policies WHERE id = ${v.renewsPolicyId} AND vehicle_id = ${v.vehicleId}`;
       if (!prev) throw new UserError("The policy being renewed belongs to a different vehicle.");
     }
     const [row] = await tx<{ id: string }[]>`
-      INSERT INTO insurance_policies (tenant_id, vehicle_id, insurer, broker, policy_number, cover_type, usage_class, sum_insured_minor,
+      INSERT INTO insurance_policies (tenant_id, vehicle_id, party_id, insurer, broker, policy_number, cover_type, usage_class, sum_insured_minor,
                                       basic_premium_minor, extensions_minor, levies_minor, stamp_duty_minor, excess_minor, extensions,
                                       start_date, end_date, premium_due_on, certificate_number, renews_policy_id, notes, created_by)
-      VALUES (app_tenant_id(), ${v.vehicleId}, ${v.insurer}, ${v.broker}, ${v.policyNumber}, ${v.coverType}, ${v.usageClass},
+      VALUES (app_tenant_id(), ${v.vehicleId}, ${insurer.id}, ${insurer.name}, ${v.broker}, ${v.policyNumber}, ${v.coverType}, ${v.usageClass},
               ${sumInsured?.toString() ?? null}, ${basic.toString()}, ${ext.toString()}, ${levies.toString()}, ${stamp.toString()},
               ${excess?.toString() ?? null}, ${extensions}, ${v.startDate}, ${v.endDate}, ${due}, ${v.certificateNumber}, ${v.renewsPolicyId ?? null},
               ${v.notes}, ${ctx.user.id})
       RETURNING id`;
     await audit(tx, { action: v.renewsPolicyId ? "fleet.insurance.renew" : "fleet.insurance.record", entityType: "insurance_policies",
-      entityId: row.id, actorUserId: ctx.user.id, details: { vehicle_id: v.vehicleId, insurer: v.insurer, policy_number: v.policyNumber,
+      entityId: row.id, actorUserId: ctx.user.id, details: { vehicle_id: v.vehicleId, insurer: insurer.name, policy_number: v.policyNumber,
         cover: v.coverType, start: v.startDate, end: v.endDate, total_minor: (basic + ext + levies + stamp).toString() } });
     return `${COVER_LABELS[v.coverType]} cover recorded for ${veh.registration_no} until ${v.endDate}.`;
   });

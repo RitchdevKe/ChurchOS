@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { settingsAction as fleetAction } from "@/lib/settings/run";
 import { UserError } from "@/lib/actions-util";
+import { chosenParty } from "@/lib/registration-registers";
 import { audit } from "@/lib/audit/log";
 import { assertCan } from "@/lib/rbac/authz";
 import { parseMoneyToMinor } from "@/lib/settings/guards";
@@ -99,13 +100,14 @@ export async function registerVehicle(_: ActionResult, form: FormData): Promise<
     if (v.purchaseDate && v.custodySince < v.purchaseDate) throw new UserError("Custody cannot start before the purchase date.");
     const [dup] = await tx`SELECT 1 FROM vehicles WHERE registration_no = ${v.registrationNo} OR (${v.chassisNo}::text IS NOT NULL AND chassis_no = ${v.chassisNo})`;
     if (dup) throw new UserError("A vehicle with that registration or chassis number is already registered.");
+    const dealer = v.supplier ? await chosenParty(tx, "vehicles", v.supplier) : null;
     const [row] = await tx<{ id: string }[]>`
-      INSERT INTO vehicles (tenant_id, registration_no, make, model, body_type, colour, chassis_no, engine_no, engine_cc, fuel_type,
+      INSERT INTO vehicles (tenant_id, party_id, registration_no, make, model, body_type, colour, chassis_no, engine_no, engine_cc, fuel_type,
                             seats, usage_class, year_of_manufacture, purchase_date, purchase_value_minor, supplier,
                             legal_owner_id, financial_entity_id, notes, created_by, updated_by)
-      VALUES (app_tenant_id(), ${v.registrationNo}, ${v.make}, ${v.model}, ${v.bodyType ?? null}, ${v.colour}, ${v.chassisNo}, ${v.engineNo},
+      VALUES (app_tenant_id(), ${dealer?.id ?? null}, ${v.registrationNo}, ${v.make}, ${v.model}, ${v.bodyType ?? null}, ${v.colour}, ${v.chassisNo}, ${v.engineNo},
               ${v.engineCc}, ${v.fuelType ?? null}, ${v.seats}, ${v.usageClass}, ${v.year}, ${v.purchaseDate}, ${value?.toString() ?? null},
-              ${v.supplier}, ${v.legalOwnerId ?? null}, ${v.financialEntityId ?? null}, ${v.notes}, ${ctx.user.id}, ${ctx.user.id})
+              ${dealer?.name ?? null}, ${v.legalOwnerId ?? null}, ${v.financialEntityId ?? null}, ${v.notes}, ${ctx.user.id}, ${ctx.user.id})
       RETURNING id`;
     await openCustody(tx, row.id, h, v.custodySince, h.kind === "unallocated" ? "Registered unallocated" : "Initial registration", ctx.user.id);
     if (value !== null && v.purchaseDate) {
@@ -128,12 +130,15 @@ export async function updateVehicle(vehicleId: string, _: ActionResult, form: Fo
   if ((v.status === "disposed") !== !!v.disposedOn) return { error: "A disposed vehicle needs a disposal date, and only a disposed one." };
   return fleetAction("fleet.vehicle.create", [...PATHS, `/fleet/vehicles/${vehicleId}`], async (ctx, tx) => {
     const value = money("Purchase value")(v.purchaseValue);
-    const [before] = await tx<{ registration_no: string; status: string }[]>`SELECT registration_no, status FROM vehicles WHERE id = ${vehicleId} FOR UPDATE`;
+    const [before] = await tx<{ registration_no: string; status: string; typed_dealer: string | null }[]>`
+      SELECT registration_no, status, CASE WHEN party_id IS NULL THEN supplier END AS typed_dealer FROM vehicles WHERE id = ${vehicleId} FOR UPDATE`;
     if (!before) throw new UserError("A vehicle with that id does not exist.");
+    // A dealer typed before linking existed stays until a registered one is chosen.
+    const dealer = v.supplier ? await chosenParty(tx, "vehicles", v.supplier) : null;
     await tx`UPDATE vehicles SET make = ${v.make}, model = ${v.model}, body_type = ${v.bodyType ?? null}, colour = ${v.colour},
                chassis_no = ${v.chassisNo}, engine_no = ${v.engineNo}, engine_cc = ${v.engineCc}, fuel_type = ${v.fuelType ?? null},
                seats = ${v.seats}, usage_class = ${v.usageClass}, year_of_manufacture = ${v.year}, purchase_date = ${v.purchaseDate},
-               purchase_value_minor = ${value?.toString() ?? null}, supplier = ${v.supplier}, legal_owner_id = ${v.legalOwnerId ?? null},
+               purchase_value_minor = ${value?.toString() ?? null}, supplier = ${dealer?.name ?? before.typed_dealer}, party_id = ${dealer?.id ?? null}, legal_owner_id = ${v.legalOwnerId ?? null},
                financial_entity_id = ${v.financialEntityId ?? null}, notes = ${v.notes}, status = ${v.status}, disposed_on = ${v.disposedOn},
                updated_at = now(), updated_by = ${ctx.user.id}
              WHERE id = ${vehicleId}`;

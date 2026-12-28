@@ -127,7 +127,7 @@ export const TABLE_TRACE: Record<string, Trace> = {
   annual_budget_months: { via: [["annual_budget_id", "annual_budgets"], ["period_id", "accounting_periods"]] },
 
   // Assets
-  property_leases: { via: [["property_id", "property"]] },
+  property_leases: { via: [["party_id", "registrations"], ["property_id", "property"]] },
   property_valuations: { via: [["property_id", "property"]] },
   asset_documents: { via: [["property_id", "property"], ["institution_id", "institution"]] },
   institution_indicators: { via: [["institution_id", "institution"]] },
@@ -139,23 +139,23 @@ export const TABLE_TRACE: Record<string, Trace> = {
   vehicle_lease_receipts: { via: [["lease_id", "vehicle_leases"]] },
   vehicle_valuations: { via: [["vehicle_id", "vehicle"]] },
   vehicle_positions: { via: [["vehicle_id", "vehicle"]] },
-  insurance_policies: { via: [["vehicle_id", "vehicle"]] },
+  insurance_policies: { via: [["party_id", "registrations"], ["vehicle_id", "vehicle"]] },
   insurance_payments: { via: [["policy_id", "insurance_policies"], ["created_by", "user"], ["financial_entity_id", "financial_entity"]] },
   insurance_claims: { via: [["vehicle_id", "vehicle"], ["policy_id", "insurance_policies"]] },
   claim_events: { via: [["claim_id", "insurance_claims"]] },
   driver_licences: { via: [["driver_id", "driver"]] },
   trips: { via: [["vehicle_id", "vehicle"], ["driver_id", "driver"], ["org_unit_id", "org_unit"], ["requesting_unit_id", "org_unit"], ["requested_by", "user"], ["hod_decided_by", "user"], ["decided_by", "user"], ["signed_off_by", "user"]] },
   trip_events: { via: [["trip_id", "trips"]] },
-  fuel_entries: { via: [["vehicle_id", "vehicle"], ["org_unit_id", "org_unit"]] },
-  service_records: { via: [["vehicle_id", "vehicle"], ["org_unit_id", "org_unit"]] },
+  fuel_entries: { via: [["party_id", "registrations"], ["vehicle_id", "vehicle"], ["org_unit_id", "org_unit"]] },
+  service_records: { via: [["party_id", "registrations"], ["vehicle_id", "vehicle"], ["org_unit_id", "org_unit"]] },
   vehicle_compliance: { via: [["vehicle_id", "vehicle"]] },
 
   // Welfare
-  study_programmes: { via: [["person_id", "person"], ["org_unit_id", "org_unit"]] },
+  study_programmes: { via: [["party_id", "registrations"], ["person_id", "person"], ["org_unit_id", "org_unit"]] },
   study_reports: { via: [["programme_id", "study_programmes"]] },
-  medical_schemes: { system: "Medical schemes the diocese uses" },
+  medical_schemes: { via: [["party_id", "registrations"]] },
   medical_cover: { via: [["person_id", "person"], ["scheme_id", "medical_schemes"]] },
-  welfare_expenses: { via: [["person_id", "person"], ["org_unit_id", "org_unit"], ["financial_entity_id", "financial_entity"], ["programme_id", "study_programmes"], ["scheme_id", "medical_schemes"]] },
+  welfare_expenses: { via: [["party_id", "registrations"], ["person_id", "person"], ["org_unit_id", "org_unit"], ["financial_entity_id", "financial_entity"], ["programme_id", "study_programmes"], ["scheme_id", "medical_schemes"]] },
   welfare_expense_events: { via: [["expense_id", "welfare_expenses"]] },
 
   // Registry and logs
@@ -168,18 +168,23 @@ export const TABLE_TRACE: Record<string, Trace> = {
 };
 
 /** What refers to a registered record, for its trail page. Derived from TABLE_TRACE. */
-export function linksTo(kind: Kind): { table: string; column: string }[] {
-  const out: { table: string; column: string }[] = [];
+/** `byRegistration`: the column holds the registration id, not the record id (outside parties can be of several kinds). */
+export function linksTo(kind: Kind): { table: string; column: string; byRegistration?: boolean }[] {
+  const out: { table: string; column: string; byRegistration?: boolean }[] = [];
+  const party = ["org_unit", "person", "legal_entity", "institution", "association"].includes(kind);
   for (const [table, t] of Object.entries(TABLE_TRACE)) {
     if (!("via" in t) || ["sessions", "vehicle_positions", "role_assignments", "role_widgets"].includes(table)) continue;
-    for (const [column, target] of t.via) if (target === kind) out.push({ table, column });
+    for (const [column, target] of t.via) {
+      if (target === kind) out.push({ table, column });
+      else if (party && column === "party_id" && target === "registrations") out.push({ table, column, byRegistration: true });
+    }
   }
   return out;
 }
 
 /** Plain names for tables, used on trail pages and the change log. */
 export const TABLE_LABEL: Record<string, string> = {
-  registration_bank_accounts: "Bank accounts", registration_partners: "Suppliers and donors",
+  registration_bank_accounts: "Bank accounts", registration_partners: "Outside organisations and donors",
   org_units: "Organisational units", persons: "People", users: "User accounts", legal_entities: "Legal owners",
   financial_entities: "Financial entities", funds: "Funds", vehicles: "Vehicles", properties: "Properties",
   institutions: "Institutions", drivers: "Drivers", org_unit_relationships: "Unit relationships",

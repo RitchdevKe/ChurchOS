@@ -61,6 +61,18 @@ Phase 3 (priests' portal, clergy status, allowances) adds:
 - Posted invoices and payments are never edited: void them, which posts the opposite entry in an open month.
 - Not included: VAT and withholding tax, sending invoices to eTIMS (the number is typed in), other currencies, advance payments, and revising an approved budget.
 
+## Outside organisations (no loose names)
+
+Insurers, garages, fuel stations, schools, hospitals, tenants, dealers and payees are registered once under
+**People & records > Outside organisations** and chosen from a list everywhere else.
+
+- Eight tables carry a `party_id` link to Registration (migration 0027). The database refuses a new record from the app that
+  names an organisation without one, or uses one registered for something else.
+- The name is also copied onto the record, so old records still read as they did at the time.
+- Records typed before this rule are listed under **All records > Traceability checks**, where a diocesan role links each name.
+- Still typed: outside people who hire a vehicle, valuers, issuers, brokers and study sponsors.
+- `npm run db:seed:parties` registers and links the names in an existing *demo* diocese only.
+
 ## Running on Render
 
 Build with `npm ci --include=dev && npm run build` and start with `npm run start`. The start command listens on

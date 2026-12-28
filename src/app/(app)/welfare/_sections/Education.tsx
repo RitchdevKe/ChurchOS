@@ -3,6 +3,7 @@ import { listReports, listStudies, welfarePeople, type StudyRow } from "@/lib/we
 import {
   COUNTRIES, CURRENCIES, FUNDING, LEVELS, REPORT_KINDS, STUDENT_TYPES, STUDY_STATUS, abroad, countryName, money, reportState,
 } from "@/lib/welfare/catalog";
+import { PartySelect } from "@/components/PartySelect";
 import { ActionForm } from "@/components/ActionForm";
 import { Badge, Card, Field, NoAccess, SectionIntro, Stat, Table, Td, fmtDate } from "@/components/ui";
 import { Select, opts } from "@/app/(app)/fleet/_sections/fields";
@@ -67,7 +68,7 @@ export async function StudentsSection() {
               options={people.map((x) => ({ value: x.id, label: `${x.name} (${x.category})` }))} />
             <Select label="Priest or seminarian" name="studentType" id="st-type" options={opts(STUDENT_TYPES)} defaultValue="priest" />
             <Select label="Level" name="level" id="st-level" required placeholder="Choose..." options={opts(LEVELS)} />
-            <Field label="University, college or seminary" name="institution" id="st-inst" required className="md:col-span-2" />
+            <PartySelect use="study_programmes" label="University, college or seminary" name="institution" id="st-inst" required className="md:col-span-2" />
             <Select label="Country" name="country" id="st-country" defaultValue="KE"
               options={COUNTRIES.map((c) => ({ value: c, label: countryName(c) }))} />
             <Field label="City" name="city" id="st-city" />

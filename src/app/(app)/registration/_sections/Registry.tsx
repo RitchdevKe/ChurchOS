@@ -5,6 +5,7 @@ import { can, scopeFor } from "@/lib/rbac/authz";
 import { KINDS, tableLabel, type Kind } from "@/lib/registry/catalog";
 import { browseRegistrations, recentChanges, registryHealth, registryScope } from "@/lib/registry/queries";
 import { Badge, Card, NoAccess, Table, Td, btnMint, btnPrimary, fmtDate, fmtDateTime, inputCls, labelCls } from "@/components/ui";
+import { TypedNames, loadTypedNames } from "./TypedNames";
 import { ChangeSummary } from "./ChangeSummary";
 
 const isKind = (k?: string): k is Kind => typeof k === "string" && Object.hasOwn(KINDS, k);
@@ -147,13 +148,15 @@ export async function HealthSection() {
   if (registryScope(ctx.principal) !== "all") {
     return <Card><p className="text-sm text-ink/70">The traceability checks cover the whole diocese, so they are for diocesan oversight roles.</p></Card>;
   }
-  const checks = await withTenant({ tenantId: ctx.tenant.id, userId: ctx.user.id }, (tx) => registryHealth(tx));
+  const { checks, typed } = await withTenant({ tenantId: ctx.tenant.id, userId: ctx.user.id }, async (tx) =>
+    ({ checks: await registryHealth(tx), typed: await loadTypedNames(tx, ctx) }));
   const bad = checks.filter((c) => c.count > 0).length;
   return (
     <>
       <div className={`mb-5 rounded-2xl border-2 px-5 py-4 text-sm font-bold ${bad ? "border-amber-400 bg-amber-50 text-amber-900" : "border-mint bg-mint/10 text-ocean"}`}>
         {bad ? `${bad} of ${checks.length} checks need attention.` : `All ${checks.length} checks pass.`}
       </div>
+      <TypedNames {...typed} />
       <div className="grid gap-4 lg:grid-cols-2">
         {[...checks].sort((a, b) => Number(b.count > 0) - Number(a.count > 0)).map((c) => (
           <Card key={c.key} title={c.label} actions={<Badge tone={c.count ? "amber" : "mint"}>{c.count ? c.count : "OK"}</Badge>}>

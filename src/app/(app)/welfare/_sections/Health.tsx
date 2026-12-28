@@ -1,6 +1,7 @@
 import { can } from "@/lib/rbac/authz";
 import { coverRegister, listSchemes } from "@/lib/welfare/queries";
 import { CURRENCIES, SCHEME_KINDS, money } from "@/lib/welfare/catalog";
+import { PartySelect } from "@/components/PartySelect";
 import { ActionForm } from "@/components/ActionForm";
 import { Badge, Card, Field, NoAccess, SectionIntro, Stat, Table, Td, btnGhost, fmtDate, inputCls } from "@/components/ui";
 import { Select, opts } from "@/app/(app)/fleet/_sections/fields";
@@ -106,7 +107,7 @@ export async function SchemesSection() {
           <ActionForm action={addScheme} submitLabel="Add scheme" className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
             <Field label="Name" name="name" id="sc-name" required placeholder="e.g. Clergy inpatient cover 2027" />
             <Select label="Kind" name="kind" id="sc-kind" required placeholder="Choose..." options={opts(SCHEME_KINDS)} />
-            <Field label="Provider / insurer" name="provider" id="sc-provider" required />
+            <PartySelect use="medical_schemes" label="Provider / insurer" name="provider" id="sc-provider" required />
             <Field label="Policy number" name="policyNo" id="sc-policy" />
             <Select label="Currency" name="currency" id="sc-cur" options={CURRENCIES.map((c) => ({ value: c, label: c }))} defaultValue="KES" />
             <Field label="Inpatient limit per member" name="inpatient" id="sc-in" inputMode="decimal" />

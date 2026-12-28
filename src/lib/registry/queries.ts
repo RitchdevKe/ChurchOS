@@ -1,5 +1,6 @@
 import type { Tx } from "@/lib/db";
 import { can, scopeFor, type Principal } from "@/lib/rbac/authz";
+import { PARTY_USES, typedNames } from "@/lib/registration-registers";
 import { KINDS, KIND_ORDER, TABLE_TRACE, linksTo, type Kind } from "./catalog";
 
 export type RegistrationRow = {
@@ -151,8 +152,8 @@ export async function linkCounts(tx: Tx, kind: Kind, recordId: string) {
   const links = linksTo(kind);
   if (!links.length) return [];
   const sql = links.map((l, i) =>
-    `SELECT ${i} AS i, count(*)::int AS n FROM ${ident(l.table)} WHERE ${ident(l.column)} = $1`).join(" UNION ALL ");
-  const rows = await tx.unsafe<{ i: number; n: number }[]>(sql, [recordId]);
+    `SELECT ${i} AS i, count(*)::int AS n FROM ${ident(l.table)} WHERE ${ident(l.column)} = ${l.byRegistration ? "(SELECT id FROM registrations WHERE kind = $2 AND record_id = $1)" : "$1"}`).join(" UNION ALL ");
+  const rows = await tx.unsafe<{ i: number; n: number }[]>(sql, links.some((l) => l.byRegistration) ? [recordId, kind] : [recordId]);
   return rows.map((r) => ({ ...links[r.i], n: r.n })).filter((r) => r.n > 0);
 }
 
@@ -179,6 +180,7 @@ export async function registryHealth(tx: Tx): Promise<HealthCheck[]> {
   const skipped = (await tx<{ s: string[] }[]>`SELECT change_log_skipped() AS s`)[0].s;
   const unlogged = tables.filter((t) => !t.logged && !skipped.includes(t.table_name)).map((t) => t.table_name);
   const untraced = tables.filter((t) => !TABLE_TRACE[t.table_name]).map((t) => t.table_name);
+  const typed = await typedNames(tx);
   const missing = unregistered.filter((u) => u.n > 0);
   return [
     { key: "unregistered", label: "Master records without a registration", count: missing.reduce((a, b) => a + b.n, 0),
@@ -190,6 +192,9 @@ export async function registryHealth(tx: Tx): Promise<HealthCheck[]> {
       detail: "Hand these records to an active steward.", rows: inactiveSteward.map((r) => `${r.number} (${r.steward})`) },
     { key: "closed_owner", label: "Records owned by a suspended or closed unit", count: closedOwner.length,
       detail: "Move these to the unit that now answers for them.", rows: closedOwner.map((r) => `${r.number} (${r.owner})`) },
+    { key: "typed_names", label: "Records naming an organisation that is not linked", count: typed.reduce((a, x) => a + x.n, 0),
+      detail: "New records must choose a registered organisation. These are older ones, typed before that rule.",
+      rows: Object.entries(PARTY_USES).flatMap(([use, d]) => { const n = typed.filter((x) => x.use === use).reduce((a, x) => a + x.n, 0); return n ? [`${d.label}: ${n}`] : []; }) },
     { key: "unlogged", label: "Tables without the change log", count: unlogged.length,
       detail: "Every business table is logged by the database. The migrator attaches the log to new tables.", rows: unlogged },
     { key: "untraced", label: "Tables without a declared trace to Registration", count: untraced.length,

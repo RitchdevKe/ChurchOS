@@ -11,6 +11,7 @@ import {
   type CoverType, type InsuranceRateParams, type UsageClass,
 } from "@/lib/fleet/premium";
 import { bpToPercent } from "@/lib/settings/guards";
+import { PartySelect } from "@/components/PartySelect";
 import { ActionForm } from "@/components/ActionForm";
 import { Badge, Card, Field, NoAccess, SectionIntro, Stat, Table, Td, btnDanger, btnMint, fmtDate, inputCls, labelCls } from "@/components/ui";
 import { cancelPolicy, decideRate, draftRate, recordPolicy, reportClaim, withdrawRate } from "../insurance-actions";
@@ -116,14 +117,14 @@ export async function OverviewSection() {
 }
 
 // ---------------------------------------------------------------------------
-type PolicyRow = { id: string; vehicle_id: string; registration_no: string; insurer: string; broker: string | null; policy_number: string; cover_type: string;
+type PolicyRow = { id: string; vehicle_id: string; registration_no: string; party_id: string | null; insurer: string; broker: string | null; policy_number: string; cover_type: string;
   usage_class: string; sum_insured_minor: string | null; basic_premium_minor: string; extensions_minor: string; levies_minor: string; stamp_duty_minor: string;
   total_premium_minor: string; excess_minor: string | null; extensions: string[]; start_date: string; end_date: string; certificate_number: string | null;
   status: string; cancelled_on: string | null; cancel_reason: string | null };
 
 async function policiesFor(tx: Tx, ids: string[]) {
   return tx<PolicyRow[]>`
-    SELECT p.id, p.vehicle_id, v.registration_no, p.insurer, p.broker, p.policy_number, p.cover_type, p.usage_class, p.sum_insured_minor::text,
+    SELECT p.id, p.vehicle_id, v.registration_no, p.party_id, p.insurer, p.broker, p.policy_number, p.cover_type, p.usage_class, p.sum_insured_minor::text,
            p.basic_premium_minor::text, p.extensions_minor::text, p.levies_minor::text, p.stamp_duty_minor::text, p.total_premium_minor::text,
            p.excess_minor::text, p.extensions, p.start_date::text, p.end_date::text, p.certificate_number, p.status, p.cancelled_on::text, p.cancel_reason
       FROM insurance_policies p JOIN vehicles v ON v.id = p.vehicle_id
@@ -142,7 +143,7 @@ function PolicyFields({ vehicles, defaults, idp }: {
         : <Select label="Vehicle" name="vehicleId" id={`${idp}veh`} required placeholder="Choose..."
             options={vehicles.map((v) => ({ value: v.id, label: `${v.registration_no} · ${v.make} ${v.model}` }))} />}
       {d.renews && <input type="hidden" name="renewsPolicyId" value={d.renews} />}
-      <Field label="Insurer" name="insurer" id={`${idp}ins`} required defaultValue={d.insurer} />
+      <PartySelect use="insurance_policies" label="Insurer" name="insurer" id={`${idp}ins`} required defaultValue={d.insurer} />
       <Field label="Broker / agent" name="broker" id={`${idp}brk`} defaultValue={d.broker} />
       <Field label="Policy number" name="policyNumber" id={`${idp}pno`} required />
       <Select label="Cover" name="coverType" id={`${idp}cov`} options={opts(COVER_LABELS)} defaultValue={d.cover ?? "comprehensive"} />
@@ -294,7 +295,7 @@ export async function RenewalsSection() {
                 <p className="mt-2 text-xs text-ink/60">Pre-filled with the expected premium. Enter the figures on the insurer&apos;s debit note if they differ.</p>
                 <ActionForm action={recordPolicy} submitLabel="Record renewal" className="mt-3 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                   <PolicyFields vehicles={[]} idp={`rn-${v.id}-`} defaults={{
-                    vehicleId: v.id, insurer: prev?.insurer, broker: prev?.broker ?? undefined, cover, usage: v.usage_class,
+                    vehicleId: v.id, insurer: prev?.party_id ?? undefined, broker: prev?.broker ?? undefined, cover, usage: v.usage_class,
                     sumInsured: toMoneyInput(cover === "tpo" ? null : v.valuation_minor), basic: quote ? toMoneyInput(quote.basic.toString()) : "",
                     ext: quote ? toMoneyInput(quote.extensionsTotal.toString()) : "", levies: quote ? toMoneyInput((quote.trainingLevy + quote.pcfLevy).toString()) : "",
                     stamp: quote ? toMoneyInput(quote.stampDuty.toString()) : "", excess: toMoneyInput(prev?.excess_minor),

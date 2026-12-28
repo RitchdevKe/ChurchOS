@@ -9,6 +9,7 @@ import { seedCustodyHolders } from "./seed-custody";
 import { seedWelfare } from "./seed-welfare";
 import { seedAssociations } from "./seed-associations";
 import { seedPostingMappings } from "./seed-posting";
+import { seedParties } from "./seed-parties";
 import { seedRegistrationRegisters } from "./seed-registration-registers";
 
 /**
@@ -481,6 +482,8 @@ export async function seed(adminUrl: string, opts: { password?: string; admin?: 
       await seedFleetOps(t, { T1, u1, users1, person });
       await seedCustodyHolders(t, { T1, u1, users1 });
       await seedAssociations(t, { T1, u1, users1 });
+
+      await seedParties(t, T1);
 
       result.tenants.mwangaza = { id: T1, units: u1, fes, users: users1 };
 

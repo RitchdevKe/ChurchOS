@@ -4,6 +4,7 @@ import { z } from "zod";
 import { settingsAction } from "@/lib/settings/run";
 import { unstable_rethrow } from "next/navigation";
 import { UserError, toResult } from "@/lib/actions-util";
+import { chosenParty } from "@/lib/registration-registers";
 import { audit } from "@/lib/audit/log";
 import { assertCan, can } from "@/lib/rbac/authz";
 import { parseMoneyToMinor } from "@/lib/settings/guards";
@@ -427,7 +428,7 @@ export async function recordFuel(_: ActionResult, form: FormData): Promise<Actio
     vehicleId: z.string().uuid("Choose a vehicle."), filledAt: z.string().min(1, "When was it filled?"),
     litres: z.string().trim().transform(Number).refine((n) => n > 0 && n <= 1000 && Math.round(n * 100) === n * 100, "Litres must be a number with at most 2 decimals."),
     amount: z.string().min(1, "The amount paid is required."), odometer: intStr("The odometer reading"),
-    fullTank: z.string().optional(), station: z.string().trim().min(2, "The station is required.").max(120), receiptRef: optText(60),
+    fullTank: z.string().optional(), station: z.string({ error: "Choose a registered organisation." }).min(1, "Choose a registered organisation."), receiptRef: optText(60),
     paymentMethod: z.enum(Object.keys(PAYMENT_METHODS) as [string, ...string[]]), tripId: optUuid, driverId: optUuid, notes: optText(300),
   }).safeParse(Object.fromEntries(form));
   if (first(r)) return first(r)!;
@@ -449,11 +450,12 @@ export async function recordFuel(_: ActionResult, form: FormData): Promise<Actio
       const [t] = await tx`SELECT 1 FROM trips WHERE id = ${v.tripId} AND vehicle_id = ${v.vehicleId}`;
       if (!t) throw new UserError("That trip is not for this vehicle.");
     }
+    const station = await chosenParty(tx, "fuel_entries", v.station);
     const [row] = await tx<{ id: string }[]>`
-      INSERT INTO fuel_entries (tenant_id, vehicle_id, org_unit_id, filled_at, litres, amount_minor, odometer, full_tank, station, receipt_ref,
+      INSERT INTO fuel_entries (tenant_id, party_id, vehicle_id, org_unit_id, filled_at, litres, amount_minor, odometer, full_tank, station, receipt_ref,
                                 payment_method, trip_id, driver_id, notes, created_by)
-      VALUES (app_tenant_id(), ${v.vehicleId}, ${unit.org_unit_id}, ${at}, ${v.litres}, ${amount.toString()}, ${v.odometer}, ${v.fullTank === "on"},
-              ${v.station}, ${v.receiptRef}, ${v.paymentMethod}, ${v.tripId ?? null}, ${v.driverId ?? null}, ${v.notes}, ${ctx.user.id}) RETURNING id`;
+      VALUES (app_tenant_id(), ${station.id}, ${v.vehicleId}, ${unit.org_unit_id}, ${at}, ${v.litres}, ${amount.toString()}, ${v.odometer}, ${v.fullTank === "on"},
+              ${station.name}, ${v.receiptRef}, ${v.paymentMethod}, ${v.tripId ?? null}, ${v.driverId ?? null}, ${v.notes}, ${ctx.user.id}) RETURNING id`;
     await audit(tx, { action: "fleet.fuel.record", entityType: "fuel_entries", entityId: row.id, actorUserId: ctx.user.id,
       details: { vehicle_id: v.vehicleId, litres: v.litres, amount_minor: amount.toString(), odometer: v.odometer } });
     return `Fuel recorded for ${veh.registration_no}: ${v.litres} L at KES ${perLitre.toFixed(2)} a litre.`;
@@ -495,7 +497,7 @@ export async function voidRecord(kind: keyof typeof VOIDABLE, id: string, _: Act
 export async function recordService(_: ActionResult, form: FormData): Promise<ActionResult> {
   const r = z.object({
     vehicleId: z.string().uuid("Choose a vehicle."), serviceDate: date, odometer: intStr("The odometer reading"),
-    kind: z.enum(Object.keys(SERVICE_KINDS) as [string, ...string[]]), garage: z.string().trim().min(2, "The garage is required.").max(120),
+    kind: z.enum(Object.keys(SERVICE_KINDS) as [string, ...string[]]), garage: z.string({ error: "Choose a registered organisation." }).min(1, "Choose a registered organisation."),
     description: z.string().trim().min(3, "Describe the work done.").max(1000), cost: z.string().default(""), invoiceRef: optText(60),
     nextDueDate: z.string().trim().default("").transform((s) => s || null), nextDueKm: z.string().trim().default("").transform((s) => (s ? Number(s.replace(/[, ]/g, "")) : null)),
   }).safeParse(Object.fromEntries(form));
@@ -513,10 +515,11 @@ export async function recordService(_: ActionResult, form: FormData): Promise<Ac
     const routine = v.kind === "routine_service";
     const dueKm = v.nextDueKm ?? (routine && veh.service_interval_km ? v.odometer + veh.service_interval_km : null);
     const dueDate = v.nextDueDate ?? (routine && veh.service_interval_months ? addMonths(v.serviceDate, veh.service_interval_months) : null);
+    const garage = await chosenParty(tx, "service_records", v.garage);
     const [row] = await tx<{ id: string }[]>`
-      INSERT INTO service_records (tenant_id, vehicle_id, org_unit_id, service_date, odometer, kind, garage, description, cost_minor, invoice_ref,
+      INSERT INTO service_records (tenant_id, party_id, vehicle_id, org_unit_id, service_date, odometer, kind, garage, description, cost_minor, invoice_ref,
                                    next_due_date, next_due_km, created_by)
-      VALUES (app_tenant_id(), ${v.vehicleId}, ${unit.org_unit_id}, ${v.serviceDate}, ${v.odometer}, ${v.kind}, ${v.garage}, ${v.description},
+      VALUES (app_tenant_id(), ${garage.id}, ${v.vehicleId}, ${unit.org_unit_id}, ${v.serviceDate}, ${v.odometer}, ${v.kind}, ${garage.name}, ${v.description},
               ${cost.toString()}, ${v.invoiceRef}, ${dueDate}, ${dueKm}, ${ctx.user.id}) RETURNING id`;
     await audit(tx, { action: "fleet.service.record", entityType: "service_records", entityId: row.id, actorUserId: ctx.user.id,
       details: { vehicle_id: v.vehicleId, kind: v.kind, odometer: v.odometer, cost_minor: cost.toString() } });

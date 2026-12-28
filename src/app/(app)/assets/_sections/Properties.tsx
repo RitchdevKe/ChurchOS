@@ -5,6 +5,7 @@ import {
   AREA_UNITS, DOC_STATE, PROPERTY_STATUS, PROPERTY_USES, RENT_FREQ, TENURE_GAP, TITLE_STATUS, VALUATION_METHOD, annualRent, docLabel, docState,
 } from "@/lib/assets/catalog";
 import { kes } from "@/lib/fleet/catalog";
+import { PartySelect } from "@/components/PartySelect";
 import { ActionForm } from "@/components/ActionForm";
 import { Badge, Card, Field, NoAccess, SectionIntro, Stat, Table, Td, fmtDate } from "@/components/ui";
 import { endLease, recordDocument, recordLease, recordPropertyValuation, registerProperty } from "../actions";
@@ -178,7 +179,7 @@ export function LeaseForm({ properties, today, fixedPropertyId }: { properties: 
       {fixedPropertyId ? <input type="hidden" name="propertyId" value={fixedPropertyId} />
         : <Select label="Property" name="propertyId" id="ls-property" required options={properties.map((p) => ({ value: p.id, label: p.label }))} placeholder="Choose..." className="md:col-span-2" />}
       <Select label="Direction" name="direction" id="ls-direction" options={[{ value: "let_out", label: "Let out (Church is landlord)" }, { value: "leased_in", label: "Leased in (Church is tenant)" }]} />
-      <Field label="Tenant / landlord" name="counterparty" id="ls-counterparty" required />
+      <PartySelect use="property_leases" label="Tenant / landlord" name="counterparty" id="ls-counterparty" required />
       <Field label="Premises" name="premises" id="ls-premises" placeholder="e.g. Shop 3, ground floor" />
       <Field label="Purpose" name="purpose" id="ls-purpose" placeholder="e.g. Retail, telecom mast, farming" />
       <Field label="Start" name="startDate" id="ls-start" type="date" required defaultValue={today} />

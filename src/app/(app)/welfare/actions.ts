@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { settingsAction } from "@/lib/settings/run";
 import { UserError } from "@/lib/actions-util";
+import { chosenParty } from "@/lib/registration-registers";
 import { audit } from "@/lib/audit/log";
 import { assertCan, can } from "@/lib/rbac/authz";
 import { parseMoneyToMinor } from "@/lib/settings/guards";
@@ -63,7 +64,7 @@ export async function addStudy(_: ActionResult, form: FormData): Promise<ActionR
   const r = z.object({
     personId: z.string().uuid("Choose the priest or seminarian."),
     studentType: oneOf(STUDENT_TYPES, "Say whether this is a priest or a seminarian."),
-    institution: z.string().trim().min(2, "Name the university, college or seminary.").max(200),
+    institution: z.string({ error: "Choose the school." }).min(1, "Choose the school."),
     country: code(2, "Choose the country."), city: optText(100),
     level: oneOf(LEVELS, "Choose the level of study."), field: z.string().trim().min(2, "Say what is being studied.").max(200),
     startOn: date("The start date"), expectedEndOn: date("The expected end date"),
@@ -83,17 +84,18 @@ export async function addStudy(_: ActionResult, form: FormData): Promise<ActionR
     if (v.studentType === "priest" && person.category !== "clergy") throw new UserError(`${person.full_name} is not registered as clergy; register them as a priest first, or choose seminarian.`);
     const today = todayIn(ctx.tenant.timezone);
     const status = v.startOn > today ? "planned" : "active";
+    const school = await chosenParty(tx, "study_programmes", v.institution);
     const [row] = await tx<{ id: string }[]>`
-      INSERT INTO study_programmes (tenant_id, person_id, student_type, org_unit_id, institution_name, country, city, level, field, start_on,
+      INSERT INTO study_programmes (tenant_id, party_id, person_id, student_type, org_unit_id, institution_name, country, city, level, field, start_on,
                                     expected_end_on, status, funding, sponsor_name, sponsor_reference, sponsor_covers, currency,
                                     annual_budget_minor, created_by, updated_by)
-      VALUES (app_tenant_id(), ${v.personId}, ${v.studentType}, ${unit.id}, ${v.institution}, ${v.country}, ${v.city}, ${v.level}, ${v.field},
+      VALUES (app_tenant_id(), ${school.id}, ${v.personId}, ${v.studentType}, ${unit.id}, ${school.name}, ${v.country}, ${v.city}, ${v.level}, ${v.field},
               ${v.startOn}, ${v.expectedEndOn}, ${status}, ${v.funding}, ${v.funding === "diocese" ? null : v.sponsorName},
               ${v.funding === "diocese" ? null : v.sponsorReference}, ${v.funding === "diocese" ? null : v.sponsorCovers}, ${v.currency},
               ${budget === null ? null : String(budget)}, ${ctx.user.id}, ${ctx.user.id}) RETURNING id`;
     await audit(tx, { action: "welfare.study.create", entityType: "study_programmes", entityId: row.id, actorUserId: ctx.user.id,
-      details: { person_id: v.personId, student_type: v.studentType, institution: v.institution, country: v.country, funding: v.funding } });
-    return `${person.full_name} recorded as studying at ${v.institution}.`;
+      details: { person_id: v.personId, student_type: v.studentType, institution: school.name, country: v.country, funding: v.funding } });
+    return `${person.full_name} recorded as studying at ${school.name}.`;
   });
 }
 
@@ -173,7 +175,7 @@ export async function requestExpense(_: ActionResult, form: FormData): Promise<A
   const r = z.object({
     domain: z.enum(["education", "health"]), category: z.string(),
     personId: optUuid, programmeId: optUuid, schemeId: optUuid,
-    description: z.string().trim().min(3, "Describe the expense.").max(300), payee: z.string().trim().min(2, "Say who is paid.").max(200),
+    description: z.string().trim().min(3, "Describe the expense.").max(300), payee: z.string({ error: "Choose a registered organisation." }).min(1, "Choose a registered organisation."),
     invoiceRef: optText(60), incurredOn: date("The date of the bill"),
     currency: code(3, "Choose the currency."), amount: z.string(), fxRate: z.string().optional(),
     paidBy: oneOf(PAID_BY, "Say who pays."),
@@ -223,11 +225,12 @@ export async function requestExpense(_: ActionResult, form: FormData): Promise<A
     const root = await rootUnit(tx);
     const number = await nextDocumentNumber(tx, "welfare_expense", "WEL", today, root.code);
     const status = v.paidBy === "diocese" ? "requested" : "recorded";
+    const payee = await chosenParty(tx, "welfare_expenses", v.payee, personId);
     const [row] = await tx<{ id: string }[]>`
-      INSERT INTO welfare_expenses (tenant_id, number, domain, category, person_id, programme_id, scheme_id, org_unit_id, financial_entity_id, description, payee,
+      INSERT INTO welfare_expenses (tenant_id, party_id, number, domain, category, person_id, programme_id, scheme_id, org_unit_id, financial_entity_id, description, payee,
                                     invoice_ref, incurred_on, currency, amount_minor, fx_rate, paid_by, status, requested_by)
-      VALUES (app_tenant_id(), ${number}, ${v.domain}, ${v.category}, ${personId}, ${programmeId}, ${schemeId}, ${unitId}, ${books.id}, ${v.description},
-              ${v.payee}, ${v.invoiceRef}, ${v.incurredOn}, ${v.currency}, ${String(amt)}, ${fx}, ${v.paidBy}, ${status}, ${ctx.user.id})
+      VALUES (app_tenant_id(), ${payee.id}, ${number}, ${v.domain}, ${v.category}, ${personId}, ${programmeId}, ${schemeId}, ${unitId}, ${books.id}, ${v.description},
+              ${payee.name}, ${v.invoiceRef}, ${v.incurredOn}, ${v.currency}, ${String(amt)}, ${fx}, ${v.paidBy}, ${status}, ${ctx.user.id})
       RETURNING id`;
     await expenseEvent(tx, row.id, null, status, ctx.user.id);
     await audit(tx, { action: `welfare.expense.${status === "requested" ? "request" : "record"}`, entityType: "welfare_expenses", entityId: row.id,
@@ -327,7 +330,7 @@ export async function cancelExpense(expenseId: string, _: ActionResult, form: Fo
 export async function addScheme(_: ActionResult, form: FormData): Promise<ActionResult> {
   const r = z.object({
     name: z.string().trim().min(2, "Name the scheme.").max(120), kind: oneOf(SCHEME_KINDS, "Choose the kind of scheme."),
-    provider: z.string().trim().min(2, "Name the provider or insurer.").max(120), policyNo: optText(60),
+    provider: z.string({ error: "Choose a registered organisation." }).min(1, "Choose a registered organisation."), policyNo: optText(60),
     inpatient: z.string().optional(), outpatient: z.string().optional(), premium: z.string().optional(),
     currency: code(3, "Choose the currency."), validFrom: date("The start date"), validTo: z.string().optional(), notes: optText(300),
   }).safeParse(Object.fromEntries(form));
@@ -338,14 +341,15 @@ export async function addScheme(_: ActionResult, form: FormData): Promise<Action
     if (validTo && validTo <= v.validFrom) throw new UserError("The end date must be after the start.");
     const inp = amount("The inpatient limit", v.inpatient, false), outp = amount("The outpatient limit", v.outpatient, false);
     const prem = amount("The annual premium", v.premium, false);
+    const provider = await chosenParty(tx, "medical_schemes", v.provider);
     const [row] = await tx<{ id: string }[]>`
-      INSERT INTO medical_schemes (tenant_id, name, kind, provider, policy_no, inpatient_limit_minor, outpatient_limit_minor, annual_premium_minor,
+      INSERT INTO medical_schemes (tenant_id, party_id, name, kind, provider, policy_no, inpatient_limit_minor, outpatient_limit_minor, annual_premium_minor,
                                    currency, valid_from, valid_to, notes, created_by, updated_by)
-      VALUES (app_tenant_id(), ${v.name}, ${v.kind}, ${v.provider}, ${v.policyNo}, ${inp === null ? null : String(inp)},
+      VALUES (app_tenant_id(), ${provider.id}, ${v.name}, ${v.kind}, ${provider.name}, ${v.policyNo}, ${inp === null ? null : String(inp)},
               ${outp === null ? null : String(outp)}, ${prem === null ? null : String(prem)}, ${v.currency}, ${v.validFrom}, ${validTo},
               ${v.notes}, ${ctx.user.id}, ${ctx.user.id}) RETURNING id`;
     await audit(tx, { action: "welfare.scheme.create", entityType: "medical_schemes", entityId: row.id, actorUserId: ctx.user.id,
-      details: { name: v.name, kind: v.kind, provider: v.provider } });
+      details: { name: v.name, kind: v.kind, provider: provider.name } });
     return `Scheme ${v.name} added.`;
   });
 }

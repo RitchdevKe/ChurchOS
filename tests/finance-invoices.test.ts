@@ -61,7 +61,7 @@ beforeAll(async () => {
   acc = Object.fromEntries((await inT((tx) => tx<{ code: string; id: string }[]>`SELECT code, id FROM ledger_accounts WHERE financial_entity_id = ${fe.curia}`)).map((a) => [a.code, a.id]));
   for (const side of ["receivable", "payable"] as const) gap[side] = (await inT((tx) => controlCheck(tx, fe.curia, side))).difference;
   const p = await as("dfa");
-  supplier = (await inT((tx) => parties(tx, p, "payable")))[0].id;
+  supplier = (await inT((tx) => parties(tx, p, "payable"))).find((x) => x.name.startsWith("Kirima"))!.id;
   customer = (await inT((tx) => tx<{ id: string }[]>`SELECT id FROM registrations WHERE record_id = ${units.stJoseph}`))[0].id;
 });
 afterAll(async () => { await closeSql(); });

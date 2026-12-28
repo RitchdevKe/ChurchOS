@@ -11,7 +11,7 @@ export type VehicleRow = {
   id: string; registration_no: string; make: string; model: string; body_type: string | null; colour: string | null;
   chassis_no: string | null; engine_no: string | null; engine_cc: number | null; fuel_type: string | null; seats: number | null;
   usage_class: string; year_of_manufacture: number; purchase_date: string | null; purchase_value_minor: string | null;
-  supplier: string | null; status: string; disposed_on: string | null; notes: string | null; tracker_device_id: string | null;
+  supplier: string | null; party_id: string | null; status: string; disposed_on: string | null; notes: string | null; tracker_device_id: string | null;
   legal_owner_id: string | null; legal_owner: string | null; financial_entity_id: string | null; financial_entity: string | null;
   custodian_unit_id: string | null; custodian_unit: string | null; custodian_person_id: string | null; custodian_person: string | null;
   custody_since: string | null;
@@ -38,7 +38,7 @@ export async function loadVehicles(tx: Tx, p: Principal, today: string, opts: { 
   const units = all ? [] : [...scope];
   const rows = await tx<Omit<VehicleRow, "cover">[]>`
     SELECT v.id, v.registration_no, v.make, v.model, v.body_type, v.colour, v.chassis_no, v.engine_no, v.engine_cc, v.fuel_type,
-           v.seats, v.usage_class, v.year_of_manufacture, v.purchase_date::text, v.purchase_value_minor::text, v.supplier,
+           v.seats, v.usage_class, v.year_of_manufacture, v.purchase_date::text, v.purchase_value_minor::text, v.supplier, v.party_id,
            v.status, v.disposed_on::text, v.notes, v.tracker_device_id,
            v.legal_owner_id, le.name AS legal_owner, v.financial_entity_id, fe.name AS financial_entity,
            c.org_unit_id AS custodian_unit_id, ou.name AS custodian_unit, c.person_id AS custodian_person_id,

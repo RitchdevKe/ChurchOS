@@ -7,6 +7,7 @@ import { coverRegister, listExpenses, listSchemes, listStudies, type ExpenseRow 
 import {
   CATEGORY_LABEL, CURRENCIES, EDUCATION_CATEGORIES, EXPENSE_STATUS, HEALTH_CATEGORIES, PAID_BY, approvalLimit, money,
 } from "@/lib/welfare/catalog";
+import { PartySelect } from "@/components/PartySelect";
 import { ActionForm } from "@/components/ActionForm";
 import { Badge, Card, Field, NoAccess, SectionIntro, Stat, Table, Td, fmtDate } from "@/components/ui";
 import { Select, opts } from "@/app/(app)/fleet/_sections/fields";
@@ -119,7 +120,7 @@ export async function ExpensesSection({ domain }: { domain: "education" | "healt
               <Select label="Who pays" name="paidBy" id={`${domain}-paidBy`} options={opts(payers)} defaultValue="diocese" />
               <Field label="Description" name="description" id={`${domain}-desc`} required className="md:col-span-2"
                 placeholder={domain === "education" ? "e.g. Tuition, second semester 2026/27" : "e.g. Inpatient bill, 3 nights (no diagnosis)"} />
-              <Field label="Payee" name="payee" id={`${domain}-payee`} required placeholder={domain === "education" ? "e.g. the university" : "e.g. the hospital"} />
+              <PartySelect use="welfare_expenses" label="Payee" name="payee" id={`${domain}-payee`} required self={domain === "education" ? "Pay back the student" : "Pay back the patient"} />
               <Field label="Invoice / reference" name="invoiceRef" id={`${domain}-inv`} />
               <Field label="Date of the bill" name="incurredOn" id={`${domain}-date`} type="date" required defaultValue={today} />
               <Select label="Currency" name="currency" id={`${domain}-cur`} options={CURRENCIES.map((c) => ({ value: c, label: c }))} defaultValue="KES" />

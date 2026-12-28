@@ -161,8 +161,8 @@ describe("fuel, service and documents are never edited or deleted", () => {
     await expect(inT((tx) => tx`UPDATE fuel_entries SET void_reason = 'Changed' WHERE id = ${f.id}`)).rejects.toThrow(/voided .* cannot change/);
   });
   it("a price per litre outside KES 50 to 500 is refused (misplaced decimal point)", async () => {
-    await expect(inT((tx) => tx`INSERT INTO fuel_entries (tenant_id, vehicle_id, org_unit_id, filled_at, litres, amount_minor, odometer, station, payment_method, created_by)
-      VALUES (${T}, ${V["KCZ 115T"]}, ${units.stJoseph}, now(), 40, 67000, 999999, 'X', 'cash', ${U.fleetSJ})`)).rejects.toThrow(/check/i);
+    await expect(inT((tx) => tx`INSERT INTO fuel_entries (tenant_id, party_id, vehicle_id, org_unit_id, filled_at, litres, amount_minor, odometer, station, payment_method, created_by)
+      VALUES (${T}, (SELECT party_id FROM fuel_entries LIMIT 1), ${V["KCZ 115T"]}, ${units.stJoseph}, now(), 40, 67000, 999999, 'X', 'cash', ${U.fleetSJ})`)).rejects.toThrow(/check/i);
   });
 });
 

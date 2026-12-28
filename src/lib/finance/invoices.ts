@@ -149,7 +149,7 @@ export async function parties(tx: Tx, p: Principal, side: Side, id?: string): Pr
       LEFT JOIN associations ass ON r.kind = 'association' AND ass.id = r.record_id
       LEFT JOIN persons pe ON r.kind = 'person' AND pe.id = r.record_id
      WHERE r.status = 'active' AND r.kind IN ('org_unit','legal_entity','institution','association','person') AND (r.kind <> 'person' OR ${people})
-       AND (${side === "receivable"} OR EXISTS (SELECT 1 FROM registration_partners x WHERE x.kind = 'supplier' AND r.record_id IN (x.person_id, x.legal_entity_id)))
+       AND (${side === "receivable"} OR EXISTS (SELECT 1 FROM registration_partners x WHERE x.kind <> 'donor' AND r.record_id IN (x.person_id, x.legal_entity_id)))
        AND (${id ?? null}::uuid IS NULL OR r.id = ${id ?? null}::uuid)
      ORDER BY name`;
 }

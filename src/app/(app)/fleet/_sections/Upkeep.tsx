@@ -6,6 +6,7 @@ import { latestCompliance, listCompliance, listDrivers, listFuel, listServices, 
 import {
   COMPLIANCE_KINDS, DUE_STATE, EXPIRY_STATE, PAYMENT_METHODS, REQUIRED_COMPLIANCE, SERVICE_KINDS, consumption, expiryState, isoToLocal, serviceDue,
 } from "@/lib/fleet/ops";
+import { PartySelect } from "@/components/PartySelect";
 import { ActionForm } from "@/components/ActionForm";
 import { Badge, Card, Field, NoAccess, SectionIntro, Stat, Table, Td, fmtDate, fmtDateTime } from "@/components/ui";
 import { recordCompliance, recordFuel, recordService, setSchedule, voidRecord } from "../ops-actions";
@@ -87,7 +88,7 @@ export async function FuelSection() {
             <Field label="Litres" name="litres" id="fu-litres" required inputMode="decimal" />
             <Field label="Amount paid (KES)" name="amount" id="fu-amount" required inputMode="decimal" />
             <Field label="Odometer (km)" name="odometer" id="fu-odo" required inputMode="numeric" />
-            <Field label="Station" name="station" id="fu-station" required placeholder="e.g. Rubis Murang'a" />
+            <PartySelect use="fuel_entries" label="Station" name="station" id="fu-station" required />
             <Select label="Paid by" name="paymentMethod" id="fu-pay" options={opts(PAYMENT_METHODS)} defaultValue="mpesa" />
             <Field label="Receipt / M-Pesa reference" name="receiptRef" id="fu-ref" />
             <Select label="Trip (optional)" name="tripId" id="fu-trip" placeholder="Not for a trip"
@@ -192,7 +193,7 @@ export async function ServicingSection() {
             <Field label="Date" name="serviceDate" id="sv-date" type="date" required defaultValue={today} max={today} />
             <Field label="Odometer (km)" name="odometer" id="sv-odo" required inputMode="numeric" />
             <Select label="Kind" name="kind" id="sv-kind" options={opts(SERVICE_KINDS)} defaultValue="routine_service" />
-            <Field label="Garage" name="garage" id="sv-garage" required />
+            <PartySelect use="service_records" label="Garage" name="garage" id="sv-garage" required />
             <Field label="Cost (KES)" name="cost" id="sv-cost" inputMode="decimal" />
             <Field label="Invoice reference" name="invoiceRef" id="sv-inv" />
             <Field label="Work done" name="description" id="sv-desc" required className="md:col-span-2 xl:col-span-1" />
