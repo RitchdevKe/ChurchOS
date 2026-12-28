@@ -61,6 +61,13 @@ Phase 3 (priests' portal, clergy status, allowances) adds:
 - Posted invoices and payments are never edited: void them, which posts the opposite entry in an open month.
 - Not included: VAT and withholding tax, sending invoices to eTIMS (the number is typed in), other currencies, advance payments, and revising an approved budget.
 
+## Running on Render
+
+Build with `npm ci --include=dev && npm run build` and start with `npm run start`. The start command listens on
+`0.0.0.0` and on the port Render gives in `PORT` (10000 by default; do not fix another one). Pages load on their
+first visit (`preloadEntriesOnStart: false`), which keeps startup light on small plans. Never put migrations or the
+local `db:start` in the start command: apply migrations to Supabase before pushing.
+
 ## Status before the refactor: Phase 1 (Foundation) built; Phase 2 started (accounting core, collections)
 
 | Area | State |
