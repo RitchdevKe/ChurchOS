@@ -28,7 +28,9 @@
     "db:seed:posting": "tsx scripts/seed-posting.ts",
     "db:seed:parties": "tsx scripts/seed-parties.ts",
     "db:seed:clergy": "tsx scripts/seed-clergy.ts",
-    "diocese:create": "tsx scripts/create-diocese.ts"
+    "diocese:create": "tsx scripts/create-diocese.ts",
+    "demo:password": "tsx scripts/demo-password.ts",
+    "demo:password:live": "tsx --env-file=.env.supabase.local scripts/demo-password.ts"
   },
   "engines": {
     "node": ">=20"

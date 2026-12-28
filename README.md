@@ -374,6 +374,18 @@ with a project key. Migration 0016 hashes the audit chain with core `sha256()` b
 pgcrypto in a schema the app user cannot use. Never run `npm test` against Supabase: the tests wipe
 the database they use.
 
+### Changing the demo password
+
+The built-in demo password is in the project code, so change it on any database others can reach. The
+command asks for the new password (it is never shown or saved), sets it on every login ending in
+`.demo`, and signs those logins out. Other logins are not touched. `demo:password` does the same locally.
+
+```powershell
+npm run demo:password:live
+```
+
+Running a seed script again can add new demo logins with the built-in password; run this again afterwards.
+
 ## Demo data (fictional)
 
 Two dioceses: **Diocese of Murang'a** (with invented parishes, people and figures) and the fictional **Tumaini (Demo)**, the second used to prove
