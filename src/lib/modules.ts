@@ -84,8 +84,9 @@ export const MODULES: ModuleDef[] = [
     { slug: "journals", label: "Journals & ledger", permission: "accounting.journal.view",
       blurb: "Balanced double-entry journals: prepared by one person, approved and posted by another. Posted entries are never edited; they are reversed.", features: [
       f("journals", "Journals", 2, true), f("ledger", "General ledger", 2, true), f("trial-balance", "Trial balance", 2, true), f("quickbooks", "QuickBooks", 2, true)] },
-    { slug: "cash-bank", label: "Cash & bank", features: [
-      f("cashbooks", "Cashbooks", 2), f("reconciliation", "Reconciliation", 2)] },
+    { slug: "cash-bank", label: "Bank statements", permission: "accounting.bank_statement.view",
+      blurb: "Load the bank's statement, match it to the books, and have a second person sign it off.", features: [
+      f("statements", "Statements", 2, true)] },
     { slug: "subledgers", label: "Subledgers & inter-entity", features: [
       f("payables", "Payables & receivables", 3), f("inter-entity", "Inter-entity", 2),
       f("fixed-assets", "Fixed assets", 4), f("tax", "Tax", 5)] },
@@ -243,7 +244,7 @@ export const MENU_GROUPS: { id: string; label: string; icon: string; entries: Me
     { page: "finance/collections" }, { page: "finance/receivables", also: ["/finance/payments", "/finance/accounts"] }, { page: "finance/payables" }, { page: "finance/budgets" }, { page: "expenditure/requests", label: "Spending requests" },
     { page: "dashboard/queues", label: "Finance queues" }] },
   { id: "accounts", label: "Accounts", icon: "BookOpen", entries: [
-    { page: "accounting/chart-of-accounts" }, { page: "accounting/journals" }, { page: "accounting/close" }] },
+    { page: "accounting/chart-of-accounts" }, { page: "accounting/journals" }, { page: "accounting/cash-bank" }, { page: "accounting/close" }] },
   { id: "welfare", label: "Welfare", icon: "HeartHandshake", entries: [{ page: "welfare/clergy" }, { page: "welfare/" }, { page: "welfare/health-insurance" }] },
   { id: "records", label: "People & records", icon: "Users", entries: [
     { page: "registration/people" }, { page: "registration/organisation" }, { page: "registration/financial-structure" }, { page: "registration/partners" },

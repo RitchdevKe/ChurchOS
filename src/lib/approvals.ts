@@ -4,6 +4,7 @@ import { canSignOff, tripDecision } from "@/lib/fleet/booking";
 import { listTrips } from "@/lib/fleet/ops-queries";
 import { ALLOWANCE_KINDS, clergyApprovals } from "@/lib/clergy/clergy";
 import { financeApprovals } from "@/lib/finance/invoices";
+import { BANK_PATH, statementActions, statements } from "@/lib/accounting/bank";
 import { listService, serviceActions } from "@/lib/requests/service";
 
 export type Approval = { id: string; kind: string; title: string; detail: string; who: string | null; since: string; amount: string | null; href: string };
@@ -33,6 +34,9 @@ export async function myApprovals(tx: Tx, p: Principal): Promise<Approval[]> {
     ...c.allowances.map((a): Approval => ({ id: a.id, kind: "Monthly allowance", title: a.person, detail: ALLOWANCE_KINDS[a.kind], who: a.who, since: a.since, amount: a.amount, href: `/welfare/clergy/${a.person_id}` })),
     ...c.deaths.map((d): Approval => ({ id: d.id, kind: "Death reported · confirm", title: d.person, detail: "Closes their login, appointments and allowances", who: d.who, since: d.since, amount: null, href: `/welfare/clergy/${d.person_id}` })),
   ];
+  const bank = (await statements(tx, p, { status: "submitted", limit: 200 })).filter((s) => statementActions(p, s).decide).map((s): Approval => ({
+    id: s.id, kind: "Bank statement · sign-off", title: s.account, detail: `${s.entity} · to ${s.to_date.split("-").reverse().join("/")}`, who: s.submitter,
+    since: new Date(s.submitted_at!).toISOString(), amount: null, href: `${BANK_PATH}/${s.id}` }));
   const welfare = scopeFor(p, "welfare.expense.approve");
   const journals = entityFilter(p, "accounting.journal.approve");
   const budgets = entityFilter(p, "finance.budget.approve");
@@ -54,5 +58,5 @@ export async function myApprovals(tx: Tx, p: Principal): Promise<Approval[]> {
       LEFT JOIN users u ON u.id = b.owner_id
      WHERE b.approved_by IS NULL AND b.owner_id <> ${p.userId}
        AND (${budgets.all} OR e.reporting_org_unit_id = ANY(${budgets.units}::uuid[]) OR e.id = ANY(${budgets.entities}::uuid[]))`;
-  return [...trips, ...workbook, ...services, ...clergy, ...(await financeApprovals(tx, p)), ...rest].sort((a, b) => new Date(a.since).getTime() - new Date(b.since).getTime());
+  return [...trips, ...workbook, ...services, ...clergy, ...bank, ...(await financeApprovals(tx, p)), ...rest].sort((a, b) => new Date(a.since).getTime() - new Date(b.since).getTime());
 }

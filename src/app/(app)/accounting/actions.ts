@@ -8,6 +8,7 @@ import { audit } from "@/lib/audit/log";
 import { ForbiddenError, type Principal } from "@/lib/rbac/authz";
 import { canOnEntity, periodFor, type Entity } from "@/lib/accounting/queries";
 import { ACCOUNT_TYPES, CHURCH_CHART, SUBTYPES, type AccountType } from "@/lib/accounting/catalog";
+import { insertJournal, writeLines } from "@/lib/accounting/journal-store";
 import { nextJournalNumber } from "@/lib/accounting/numbering";
 import { checkLines, fiscalYearPeriods, linesFromForm, reverseLines, type Line } from "@/lib/accounting/journal";
 import { readQuickBooks, mapQuickBooksType, type QbAccount } from "@/lib/accounting/quickbooks";
@@ -261,27 +262,6 @@ export async function importQuickBooks(entityId: string, _: ActionResult, form: 
 // ---------------------------------------------------------------------------
 // Journals
 // ---------------------------------------------------------------------------
-async function insertJournal(tx: Tx, userId: string, entityId: string, j: {
-  date: string; source: string; memo: string; evidence: string | null; lines: Line[]; submit: boolean; reversalOf?: string;
-}) {
-  const [row] = await tx<{ id: string }[]>`
-    INSERT INTO journals (tenant_id, financial_entity_id, journal_date, source_module, memo, evidence_ref, status, reversal_of, created_by)
-    VALUES (app_tenant_id(), ${entityId}, ${j.date}, ${j.source}, ${j.memo}, ${j.evidence}, 'draft', ${j.reversalOf ?? null}, ${userId})
-    RETURNING id`;
-  // Lines go in while it is a draft (the database refuses them later), then it is submitted.
-  await writeLines(tx, entityId, row.id, j.lines);
-  if (j.submit) await tx`UPDATE journals SET status = 'submitted', submitted_at = now(), submitted_by = ${userId} WHERE id = ${row.id}`;
-  return row.id;
-}
-
-async function writeLines(tx: Tx, entityId: string, journalId: string, lines: Line[]) {
-  await tx`DELETE FROM journal_lines WHERE journal_id = ${journalId}`;
-  for (const [i, l] of lines.entries()) {
-    await tx`INSERT INTO journal_lines (tenant_id, financial_entity_id, journal_id, line_no, account_id, debit_minor, credit_minor, fund_id, org_unit_id, description)
-             VALUES (app_tenant_id(), ${entityId}, ${journalId}, ${i + 1}, ${l.accountId}, ${l.debit.toString()}, ${l.credit.toString()}, ${l.fundId}, ${l.orgUnitId}, ${l.description})`;
-  }
-}
-
 /** Lines must use active detail accounts, and funds / units of these books. */
 async function checkLineRefs(tx: Tx, entityId: string, lines: Line[]) {
   const ids = [...new Set(lines.map((l) => l.accountId))];

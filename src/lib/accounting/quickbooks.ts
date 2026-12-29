@@ -9,8 +9,8 @@
  */
 import type { AccountType } from "./catalog";
 
-/** RFC 4180 CSV (quotes, doubled quotes, CR/LF, BOM). */
-export function parseCsv(text: string): string[][] {
+/** RFC 4180 CSV (quotes, doubled quotes, CR/LF, BOM). Some banks separate with semicolons or tabs. */
+export function parseCsv(text: string, delimiter = ","): string[][] {
   const s = text.replace(/^﻿/, "");
   const rows: string[][] = [];
   let row: string[] = [], cell = "", q = false;
@@ -20,7 +20,7 @@ export function parseCsv(text: string): string[][] {
       if (c === '"') { if (s[i + 1] === '"') { cell += '"'; i++; } else q = false; }
       else cell += c;
     } else if (c === '"') q = true;
-    else if (c === ",") { row.push(cell); cell = ""; }
+    else if (c === delimiter) { row.push(cell); cell = ""; }
     else if (c === "\n" || c === "\r") {
       if (c === "\r" && s[i + 1] === "\n") i++;
       row.push(cell); rows.push(row); row = []; cell = "";

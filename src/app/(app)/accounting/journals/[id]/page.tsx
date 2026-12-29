@@ -28,9 +28,10 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     const isMineDraft = j.status === "draft" && j.created_by === ctx.user.id && j.source_module === "manual";
     const editor = isMineDraft && may("accounting.journal.create")
       ? { accounts: await postableAccounts(tx, entity.id), ...(await fundsAndUnits(tx, entity.id)) } : null;
-    return { j, lines, related: related.filter((r) => r.id !== id), editor };
+    const [bank] = j.source_module === "manual" && j.source_record_id ? await tx<{ statement_id: string }[]>`SELECT statement_id FROM bank_statement_lines WHERE id = ${j.source_record_id}` : [];
+    return { j, lines, related: related.filter((r) => r.id !== id), editor, bank };
   });
-  const { j, lines, related, editor } = data;
+  const { j, lines, related, editor, bank } = data;
   const dr = lines.reduce((a, l) => a + BigInt(l.debit_minor), 0n), cr = lines.reduce((a, l) => a + BigInt(l.credit_minor), 0n);
   const mine = j.created_by === ctx.user.id;
   const st = JOURNAL_STATUS[j.status];
@@ -51,7 +52,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       </header>
 
       <div className="grid gap-5 xl:grid-cols-[1fr_20rem]">
-        <div className="space-y-5">
+        <div className="min-w-0 space-y-5">
           {j.returned_note && j.status === "draft" && (
             <p role="status" className="rounded-xl border-2 border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"><strong>Returned for correction:</strong> {j.returned_note}</p>
           )}
@@ -96,6 +97,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
               <li><span className="font-bold text-ocean">Prepared</span> by {j.created_by_name ?? "system"}<div className="text-xs text-ink/50">{fmtDateTime(j.created_at)}</div></li>
               {j.submitted_at && <li><span className="font-bold text-ocean">Submitted</span> by {j.submitted_by_name}<div className="text-xs text-ink/50">{fmtDateTime(j.submitted_at)}</div></li>}
               {j.posted_at && <li><span className="font-bold text-ocean">Approved and posted</span> by {j.posted_by_name}<div className="text-xs text-ink/50">{fmtDateTime(j.posted_at)}</div></li>}
+              {bank && <li>From <Link href={`/accounting/cash-bank/${bank.statement_id}`} className="font-bold text-ocean underline">a bank statement</Link></li>}
               {j.source_module === "collections" && j.source_record_id && <li>From <Link href={`/finance/collections/${j.source_record_id}`} className="font-bold text-ocean underline">the collection batch</Link></li>}
               {j.source_module === "welfare" && j.source_record_id && <li>From <Link href={`/welfare/expenses/${j.source_record_id}`} className="font-bold text-ocean underline">the welfare expense</Link></li>}
               {j.source_module === "fleet_leasing" && j.source_record_id && <li>From <Link href={`/fleet/leases/${j.source_record_id}`} className="font-bold text-ocean underline">the vehicle lease</Link></li>}

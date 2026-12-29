@@ -92,6 +92,9 @@ export const PERMISSIONS: PermDef[] = [
   p("accounting.period.view", "View financial periods"),
   p("accounting.period.configure", "Open and close periods"),
   p("accounting.period.administer", "Reopen a closed period (with a reason)"),
+  p("accounting.bank_statement.view", "View bank statements and what they match in the books", true),
+  p("accounting.bank_statement.create", "Load bank statements and match them to the books"),
+  p("accounting.bank_statement.approve", "Sign off bank statements (not ones you loaded or prepared)"),
   p("accounting.account.configure", "Maintain the chart of accounts and import from QuickBooks"),
 
   p("operations.asset.view", "View assets and properties"),
@@ -206,7 +209,7 @@ export const ROLES: RoleDef[] = [
       // Oversees association vehicles; approves diocesan leases (not ones they requested).
       "fleet.lease.approve",
       // Checker for diocesan manual journals; reopening a closed period is elevated.
-      "accounting.journal.approve", "accounting.period.administer",
+      "accounting.journal.approve", "accounting.period.administer", "accounting.bank_statement.view", "accounting.bank_statement.approve",
       // Oversees priests' and seminarians' studies, sponsors and health cover; approves welfare expenses within the limit.
       "welfare.study.view", "welfare.health.view", "welfare.expense.create", "welfare.expense.approve"],
   },
@@ -239,7 +242,7 @@ export const ROLES: RoleDef[] = [
       "registration.fund.view", "registration.financial_entity.view", "finance.collection.view",
       "finance.remittance.view", "finance.remittance.approve", "finance.budget.view", "finance.budget.approve",
       "expenditure.request.view", "expenditure.request.approve", "accounting.journal.view", "accounting.journal.approve",
-      "accounting.period.view", "reports.report.view",
+      "accounting.period.view", "accounting.bank_statement.view", "accounting.bank_statement.approve", "reports.report.view",
       "fleet.vehicle.view", "fleet.insurance.view", "fleet.claim.create", "assets.register.view",
       // First approval of the parish's vehicle requests (not their own); the transport office approves last.
       "fleet.trip.view", "fleet.trip.create", "fleet.trip.verify", "fleet.driver.view", "fleet.upkeep.view",
@@ -255,7 +258,7 @@ export const ROLES: RoleDef[] = [
     permissions: ["registration.partner.view", "registration.partner.create", "finance.receivable.view", "finance.receivable.create", "finance.receivable.approve", "finance.receipt.create", "finance.payable.view", "finance.payable.create", "finance.payable.verify", "finance.payable.pay", "requests.service.create",
       "dashboard.dashboard.view", "registration.org_unit.view", "registration.fund.view",
       "registration.financial_entity.view", "finance.collection.view", "finance.collection.create", "finance.collection.edit_draft",
-      "finance.collection.submit", "finance.collection.verify", "accounting.journal.view",
+      "finance.collection.submit", "finance.collection.verify", "accounting.journal.view", "accounting.bank_statement.view", "accounting.bank_statement.approve",
       "finance.collection.reject", "finance.collection.post", "finance.collection.export",
       "finance.allocation_rule.view", "finance.remittance.view", "finance.remittance.create",
       "finance.remittance.pay", "finance.budget.view", "finance.budget.create",
@@ -272,7 +275,7 @@ export const ROLES: RoleDef[] = [
     requiresMfa: true,
     permissions: ["registration.partner.view", "registration.partner.create", "finance.receivable.view", "finance.receivable.create", "finance.receipt.create", "finance.payable.view", "finance.payable.create", "finance.payable.pay", "finance.budget.view", "accounting.journal.export", "requests.service.create",
       "dashboard.dashboard.view", "accounting.journal.view", "accounting.journal.create",
-      "accounting.journal.post", "accounting.journal.reverse", "accounting.period.view", "accounting.period.configure", "accounting.account.configure",
+      "accounting.journal.post", "accounting.journal.reverse", "accounting.period.view", "accounting.period.configure", "accounting.account.configure", "accounting.bank_statement.view", "accounting.bank_statement.create",
       "finance.collection.view", "registration.fund.view", "reports.report.view",
       // Sees the parish's leases so closed ones can be posted to the books.
       "fleet.lease.view"],
@@ -388,7 +391,7 @@ export const ROLES: RoleDef[] = [
     description: "Time-bound read-only evidence review with full access logging.",
     requiresMfa: true,
     permissions: ["requests.service.view", "welfare.clergy.view",
-      ...ALL_VIEW, "settings.audit.view", "settings.audit.export", "reports.report.export", "welfare.study.view", "welfare.health.view"],
+      ...ALL_VIEW, "accounting.bank_statement.view", "settings.audit.view", "settings.audit.export", "reports.report.export", "welfare.study.view", "welfare.health.view"],
   },
   {
     code: "super_administrator", name: "Diocesan Super Administrator",

@@ -24,6 +24,7 @@ const TENANT_TABLES = [
   "associations", "vehicle_leases", "vehicle_lease_events", "vehicle_lease_receipts",
   "service_requests", "service_request_events", "clergy_statuses", "clergy_allowances", "clergy_deaths",
   "invoices", "invoice_lines", "invoice_payments", "invoice_payment_lines", "invoice_followups", "annual_budgets", "annual_budget_months",
+  "bank_statements", "bank_statement_lines", "bank_matches", "bank_opening_items",
 ];
 
 let data: SeedResult;

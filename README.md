@@ -49,6 +49,16 @@ Phase 3 (priests' portal, clergy status, allowances) adds:
 
 `npm run db:seed:clergy` adds this demo data to an existing demo database (needs the welfare demo data); `asst.stjoseph@mwangaza.demo` gets the Priest role.
 
+### Bank statements
+
+- **Load** (`/accounting/cash-bank`): a CSV saved from internet banking. The headings are found by name, dates are read day first, and the file must add up from its opening to its closing balance. A statement must follow on from the last one. Payers' phone numbers are partly hidden before saving.
+- **Match**: clear pairs (the same amount with the same reference, or the only one of that amount within a week) are offered together; a person always confirms. One bank line can cover several entries.
+- **Missing entries**, such as bank charges, are sent as a journal for a second person's approval, then matched.
+- **Sign-off**: every line matched and the books agreeing with the bank, then a second person signs. After that the database refuses changes. A wrong file is withdrawn, never deleted.
+- Entries from before the first statement count as already through the bank unless marked otherwise.
+- `npm run db:seed:bank` adds a demo statement to an existing demo diocese. Migration 0029.
+- Church OS only reads statements. It never moves money. A direct bank link is not included. The column names are common ones, not checked against a real Equity file.
+
 ### Phase 4: invoices, bills, budgets and QuickBooks files
 
 - **Invoices** (`/finance/receivables`): prepared by one person, approved by another. Approval posts Dr receivable, Cr income. Lines can charge part of a period, by days. Receipts post at once; debts are followed up with notes, or written off with a second approval.

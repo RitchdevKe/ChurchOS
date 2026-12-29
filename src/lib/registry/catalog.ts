@@ -68,6 +68,10 @@ export const TABLE_TRACE: Record<string, Trace> = {
   associations: { registered: "association" },
 
   registration_bank_accounts: { via: [["financial_entity_id", "financial_entity"], ["ledger_account_id", "ledger_accounts"], ["owner_id", "user"]] },
+  bank_statements: { via: [["bank_account_id", "registration_bank_accounts"], ["financial_entity_id", "financial_entity"], ["created_by", "user"], ["submitted_by", "user"], ["reconciled_by", "user"], ["withdrawn_by", "user"]] },
+  bank_statement_lines: { via: [["statement_id", "bank_statements"]] },
+  bank_matches: { via: [["statement_line_id", "bank_statement_lines"], ["journal_line_id", "journal_lines"], ["created_by", "user"], ["removed_by", "user"]] },
+  bank_opening_items: { via: [["bank_account_id", "registration_bank_accounts"], ["journal_line_id", "journal_lines"], ["created_by", "user"], ["removed_by", "user"]] },
   registration_partners: { via: [["person_id", "person"], ["legal_entity_id", "legal_entity"], ["owner_id", "user"]] },
 
   // Organisation and governance
@@ -184,7 +188,8 @@ export function linksTo(kind: Kind): { table: string; column: string; byRegistra
 
 /** Plain names for tables, used on trail pages and the change log. */
 export const TABLE_LABEL: Record<string, string> = {
-  registration_bank_accounts: "Bank accounts", registration_partners: "Outside organisations and donors",
+  registration_bank_accounts: "Bank accounts", bank_statements: "Bank statements", bank_statement_lines: "Bank statement lines",
+  bank_matches: "Bank matches", bank_opening_items: "Outstanding at the bank", registration_partners: "Outside organisations and donors",
   org_units: "Organisational units", persons: "People", users: "User accounts", legal_entities: "Legal owners",
   financial_entities: "Financial entities", funds: "Funds", vehicles: "Vehicles", properties: "Properties",
   institutions: "Institutions", drivers: "Drivers", org_unit_relationships: "Unit relationships",
