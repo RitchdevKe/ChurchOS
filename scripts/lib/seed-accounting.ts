@@ -45,10 +45,12 @@ export async function seedAccounting(t: Sql, s: {
       ids.set(a.code, row.id);
     }
     const periods = new Map<string, string>();
-    for (const p of fiscalYearPeriods(Y, 1)) {
+    // In January, last month's year and the new one: today's work needs an open period too.
+    const thisYear = Number(new Date(now.getTime() + 3 * 3600_000).toISOString().slice(0, 4));
+    for (const fy of thisYear > Y ? [Y, thisYear] : [Y]) for (const p of fiscalYearPeriods(fy, 1)) {
       const [row] = await t<{ id: string }[]>`
         INSERT INTO accounting_periods (tenant_id, financial_entity_id, name, fiscal_year, start_date, end_date, created_by)
-        VALUES (${T1}, ${fe}, ${p.name}, ${Y}, ${p.start}, ${p.end}, ${maker}) RETURNING id`;
+        VALUES (${T1}, ${fe}, ${p.name}, ${fy}, ${p.start}, ${p.end}, ${maker}) RETURNING id`;
       periods.set(p.start.slice(0, 7), row.id);
     }
     let seq = 0;

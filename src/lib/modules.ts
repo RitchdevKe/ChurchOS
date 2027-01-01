@@ -12,13 +12,17 @@
  * and submodules have left the menu; their code and records stay until the owner confirms removal.
  */
 export type Feature = { slug: string; label: string; phase: number; ready?: boolean };
-export type SubModule = { slug: string; label: string; features: Feature[]; permission?: string; blurb?: string; retired?: boolean };
+/** `href`: a page kept at its own address. `everyone`: needs no permission, so it is in every person's menu. */
+export type SubModule = { href?: string; everyone?: boolean; slug: string; label: string; features: Feature[]; permission?: string; blurb?: string; retired?: boolean };
 export type ModuleDef = { id: string; slug: string; label: string; icon: string; permPrefix: string; subs: SubModule[]; retired?: boolean };
 
 const f = (slug: string, label: string, phase: number, ready = false): Feature => ({ slug, label, phase, ready });
 
 export const MODULES: ModuleDef[] = [
   { id: "dashboard", slug: "dashboard", label: "Dashboard", icon: "LayoutDashboard", permPrefix: "dashboard", subs: [
+    { slug: "quick-stats", label: "Quick stats", href: "/home", everyone: true, features: [
+      f("home", "Quick stats", 1, true), f("requests", "My requests", 1, true), f("desk", "Department desk", 1, true),
+      f("approvals", "Approvals", 1, true), f("notifications", "Notifications", 1, true)] },
     { slug: "", label: "Overview", permission: "dashboard.dashboard.view", features: [
       f("overview", "Overview", 1, true), f("financial-kpis", "Financial KPIs", 2, true), f("operational-kpis", "Operational KPIs", 4, true)] },
     { slug: "queues", label: "Workflow queues", permission: "dashboard.dashboard.view", features: [
@@ -90,9 +94,12 @@ export const MODULES: ModuleDef[] = [
     { slug: "subledgers", label: "Subledgers & inter-entity", features: [
       f("payables", "Payables & receivables", 3), f("inter-entity", "Inter-entity", 2),
       f("fixed-assets", "Fixed assets", 4), f("tax", "Tax", 5)] },
-    { slug: "close", label: "Close & statements", permission: "accounting.period.view",
+    { slug: "statements", label: "Financial statements", permission: "accounting.journal.view",
+      blurb: "What came in and went out, and what these books own and owe, from posted journals.", features: [
+      f("income", "Income statement", 2, true), f("balance", "Balance sheet", 2, true)] },
+    { slug: "close", label: "Month-end close", permission: "accounting.period.view",
       blurb: "Monthly accounting periods. A closed period takes no more postings; reopening needs higher authority and a recorded reason.", features: [
-      f("periods", "Periods", 2, true), f("statements", "Statements", 2), f("consolidation", "Consolidation", 2)] },
+      f("periods", "Periods", 2, true), f("consolidation", "Consolidation", 2)] },
   ]},
 
   { id: "operations", slug: "operations", label: "Operations", icon: "Building2", permPrefix: "operations", retired: true, subs: [
@@ -238,19 +245,21 @@ export const MENU: ModuleDef[] = MODULES.filter((m) => !m.retired)
  */
 type MenuEntry = { page: string; label?: string; also?: string[] };
 export const MENU_GROUPS: { id: string; label: string; icon: string; entries: MenuEntry[] }[] = [
+  { id: "dashboard", label: "Dashboard", icon: "LayoutDashboard", entries: [
+    { page: "dashboard/quick-stats", also: ["/requests", "/approvals", "/notifications"] }, { page: "dashboard/" }] },
   { id: "vehicles", label: "Vehicles", icon: "Truck", entries: [
     { page: "fleet/", label: "Vehicle register" }, { page: "fleet/insurance" }, { page: "fleet/logistics", also: ["/fleet/trips"] }, { page: "fleet/upkeep" }] },
   { id: "money", label: "Money", icon: "Wallet", entries: [
     { page: "finance/collections" }, { page: "finance/receivables", also: ["/finance/payments", "/finance/accounts"] }, { page: "finance/payables" }, { page: "finance/budgets" }, { page: "expenditure/requests", label: "Spending requests" },
     { page: "dashboard/queues", label: "Finance queues" }] },
   { id: "accounts", label: "Accounts", icon: "BookOpen", entries: [
-    { page: "accounting/chart-of-accounts" }, { page: "accounting/journals" }, { page: "accounting/cash-bank" }, { page: "accounting/close" }] },
+    { page: "accounting/chart-of-accounts" }, { page: "accounting/journals" }, { page: "accounting/cash-bank" }, { page: "accounting/statements" }, { page: "accounting/close" }] },
   { id: "welfare", label: "Welfare", icon: "HeartHandshake", entries: [{ page: "welfare/clergy" }, { page: "welfare/" }, { page: "welfare/health-insurance" }] },
   { id: "records", label: "People & records", icon: "Users", entries: [
     { page: "registration/people" }, { page: "registration/organisation" }, { page: "registration/financial-structure" }, { page: "registration/partners" },
     { page: "registration/registry", label: "All records" }] },
   { id: "admin", label: "Administration", icon: "Settings", entries: [
-    { page: "dashboard/", label: "Dashboard" }, { page: "settings/profile", label: "Diocese profile" }, { page: "settings/roles" }, { page: "settings/permissions" },
+    { page: "settings/profile", label: "Diocese profile" }, { page: "settings/roles" }, { page: "settings/permissions" },
     { page: "settings/widgets", label: "Dashboard panels" }, { page: "settings/rules" }, { page: "settings/integrations" }, { page: "settings/audit" }] },
 ];
 
@@ -271,7 +280,7 @@ export function moduleBySlug(slug: string) {
 }
 
 export function subHref(m: ModuleDef, s: SubModule) {
-  return s.slug ? `/${m.slug}/${s.slug}` : `/${m.slug}`;
+  return s.href ?? (s.slug ? `/${m.slug}/${s.slug}` : `/${m.slug}`);
 }
 
 export function findSub(moduleSlug: string, subSlug: string) {

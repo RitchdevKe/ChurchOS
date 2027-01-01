@@ -19,7 +19,7 @@ export async function mappingsFor(tx: Tx, entityId: string, module: string) {
 export async function postSourceJournal(tx: Tx, j: { entityId: string; entityName: string; date: string; module: string; recordId: string;
   memo: string; evidence: string | null; lines: JLine[]; userId: string }) {
   const period = await periodFor(tx, j.entityId, j.date);
-  if (!period) throw new UserError(`${j.entityName} has no accounting period for ${j.date}. The accountant opens the financial year under Accounting > Close & statements.`);
+  if (!period) throw new UserError(`${j.entityName} has no accounting period for ${j.date}. The accountant opens the financial year under Accounting > Month-end close.`);
   if (period.status !== "open") throw new UserError(`${period.name} is closed in ${j.entityName}.`);
   const [row] = await tx<{ id: string }[]>`
     INSERT INTO journals (tenant_id, financial_entity_id, journal_date, source_module, source_record_id, memo, evidence_ref, status, created_by)

@@ -33,7 +33,7 @@ Phase 2 (vehicles and insurance) adds:
   and are not posted to the accounts. Policies from before migration 0024 have no due date and show as "Payments not tracked".
 - **Digital workbook** (Fleet > Trips & workbook): time, odometer and fuel level (eighths of a tank) when a vehicle leaves and returns, then a
   one-time sign-off by the requesting department's head (`fleet.trip.verify`), who cannot be the requester.
-- **Sidebar** grouped by the work people do (`MENU_GROUPS` in `src/lib/modules.ts`); a test keeps every page in it exactly once.
+- **Sidebar** grouped by the work people do (`MENU_GROUPS` in `src/lib/modules.ts`); a test keeps every page in it exactly once. Each module's pages are always listed below it. **Dashboard** holds Quick stats (`/home`, with My requests, Department desk, Approvals and Notifications as tabs) and Overview.
 
 Phase 3 (priests' portal, clergy status, allowances) adds:
 
@@ -118,7 +118,8 @@ local `db:start` in the start command: apply migrations to Supabase before pushi
 |---|---|---|
 | Chart of accounts | Accounts per set of books (financial entity) with headers and sub-accounts, church chart template, account details and edit, **QuickBooks import** | Codes stay fixed; types: assets, liabilities, funds & net assets, income, expenses. Headers group and take no entries. An account with entries cannot change type; one with a balance cannot be archived. Accounts are never deleted |
 | Journals & ledger | Journals (draft → submitted → posted), line editor with running totals, journal details and trail, general ledger with running balance, trial balance as at any date | Every journal balances (enforced in the database when posting). Whoever prepares a journal cannot approve it. Posted journals are numbered, immutable and corrected only by a reversal, which is approved the same way. Journals are never deleted; a draft is discarded and kept |
-| Close & statements | Monthly periods per financial year (any start month), close in order, reopen with a reason, close history | Posting needs an open period that contains the date. A period cannot close while journals in it await approval. Reopening needs the Diocesan Financial Administrator and a recorded reason |
+| Financial statements | Income statement for any dates (with last year or the period before, and by fund) and balance sheet as at any date; print or download | Posted journals only, one set of books at a time. Income and expense accounts are not closed to the funds, so the balance sheet works out this year's and earlier years' surplus. Not built: cash flow statement and consolidation across books |
+| Month-end close | Monthly periods per financial year (any start month), close in order, reopen with a reason, close history | Posting needs an open period that contains the date. A period cannot close while journals in it await approval. Reopening needs the Diocesan Financial Administrator and a recorded reason |
 
 **Moving from QuickBooks.** Export the *Account List* and the *Trial Balance* (as at the day before go-live) to CSV from
 QuickBooks Online or Desktop and import them under Chart of accounts > QuickBooks import. Accounts keep their QuickBooks names,

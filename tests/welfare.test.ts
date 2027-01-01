@@ -123,7 +123,10 @@ describe("scoped views", () => {
     expect(anthony.funding).toBe("mixed");
     expect(anthony.reports_overdue).toBe(1);
     expect(anthony.covered).toBe(false);
-    expect(BigInt(rows.find((r) => r.student === "Francis Kamau")!.spent_year_kes_minor)).toBeGreaterThan(0n);
+    // His upkeep was paid a few weeks ago, which in January is last year.
+    const before = await inT((tx) => listStudies(tx, p, { year: String(Number(year) - 1), today }));
+    const spent = [rows, before].map((x) => BigInt(x.find((r) => r.student === "Francis Kamau")!.spent_year_kes_minor));
+    expect(spent[0] + spent[1]).toBeGreaterThan(0n);
   });
   it("the accountant, scoped to the Curia books, sees the Diocese's students; a parish priest sees none", async () => {
     const acc = await principal(U.accountant);
@@ -222,7 +225,7 @@ describe("database rules for studies and cover", () => {
       SELECT id, scheme_id, person_id FROM medical_cover WHERE valid_to IS NULL AND person_id = ${P["Kevin Otieno"]} LIMIT 1`);
     await fails(/overlap/, (tx) => tx`INSERT INTO medical_cover (tenant_id, scheme_id, person_id, valid_from) VALUES (${T}, ${c.scheme_id}, ${c.person_id}, ${today})`);
     await fails(/immutable/, (tx) => tx`UPDATE medical_cover SET member_no = 'X' WHERE id = ${c.id}`);
-    await inT((tx) => tx`UPDATE medical_cover SET valid_to = ${today}::date + 1, end_reason = 'Test' WHERE id = ${c.id}`);
+    await inT((tx) => tx`UPDATE medical_cover SET valid_to = greatest(valid_from, ${today}::date) + 1, end_reason = 'Test' WHERE id = ${c.id}`);
     await fails(/immutable/, (tx) => tx`UPDATE medical_cover SET valid_to = NULL, end_reason = NULL WHERE id = ${c.id}`);
   });
 });

@@ -10,7 +10,7 @@ export function BottomNav({ waiting, canRequest, menuOpen, onMenu, onNavigate }:
 }) {
   const pathname = usePathname();
   const items: { href: string; label: string; icon: LucideIcon; count?: number; active: boolean }[] = [
-    { href: "/home", label: "Home", icon: House, active: pathname === "/home" },
+    { href: "/home", label: "Quick stats", icon: House, active: pathname === "/home" },
     ...(canRequest ? [
       { href: "/requests/new", label: "Request", icon: CirclePlus, active: ["/requests/new", "/requests/vehicle", "/requests/service/new"].includes(pathname) },
       { href: "/requests", label: "My requests", icon: ClipboardList, active: pathname === "/requests" },

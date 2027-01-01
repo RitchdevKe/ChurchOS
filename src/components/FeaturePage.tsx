@@ -13,12 +13,14 @@ export const PHASES: Record<number, string> = {
  * section. Features without a section yet show their planned phase.
  */
 export function FeaturePage({
-  moduleSlug, subSlug, tab, sections, keep, navigationInSection, compact = false,
+  moduleSlug, subSlug, tab, sections, keep, navigationInSection, compact = false, printable = false,
 }: {
   moduleSlug: string;
   subSlug: string;
   tab?: string;
   compact?: boolean;
+  /** The section prints as a document with its own heading, so the page banner stays off paper. */
+  printable?: boolean;
   sections?: Record<string, (navigation?: React.ReactNode) => React.ReactNode>;
   /** Features that place the tab navigation in their own content. */
   navigationInSection?: string | string[];
@@ -35,7 +37,7 @@ export function FeaturePage({
     ? navigationInSection.includes(active.slug) : active.slug === navigationInSection);
   const extra = Object.entries(keep ?? {}).filter(([, v]) => v).map(([k, v]) => `&${k}=${encodeURIComponent(v!)}`).join("");
   const navigation = s.features.length > 1 && (
-        <nav aria-label={`${s.label} features`} className="mb-5 flex gap-1 overflow-x-auto rounded-2xl sm:flex-wrap border-2 border-ocean/20 bg-white p-1.5">
+        <nav aria-label={`${s.label} features`} className="print:hidden mb-5 flex gap-1 overflow-x-auto rounded-2xl sm:flex-wrap border-2 border-ocean/20 bg-white p-1.5">
           {s.features.map((x) => {
             const current = x.slug === active.slug;
             return (
@@ -62,7 +64,7 @@ export function FeaturePage({
         </>
       ) : (
         <>
-          <header className="relative mb-5 overflow-hidden rounded-2xl border-2 border-ocean bg-gradient-to-br from-ocean-900 via-ocean to-ocean-700 px-4 py-4 sm:px-6 sm:py-5 text-white shadow-md shadow-ocean/20">
+          <header className={`${printable ? "print:hidden " : ""}relative mb-5 overflow-hidden rounded-2xl border-2 border-ocean bg-gradient-to-br from-ocean-900 via-ocean to-ocean-700 px-4 py-4 sm:px-6 sm:py-5 text-white shadow-md shadow-ocean/20`}>
             <span aria-hidden className="pointer-events-none absolute -right-10 -top-16 h-48 w-48 rounded-full bg-mint/15 blur-2xl" />
             <nav aria-label="Breadcrumb" className="text-xs font-extrabold uppercase tracking-[0.18em] text-mint">
               {m.label} <span className="mx-1 text-ice/50">›</span> {s.label}

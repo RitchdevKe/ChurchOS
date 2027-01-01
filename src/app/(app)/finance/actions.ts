@@ -217,7 +217,7 @@ export async function postBatch(batchId: string, _: ActionResult, _f: FormData):
     need(ctx.principal, "finance.collection.post", b.org_unit_id);
     if (b.status !== "verified") throw new UserError("Only a verified batch can be posted.");
     const period = await periodFor(tx, b.financial_entity_id, b.collection_date);
-    if (!period) throw new UserError(`The parish books have no accounting period for ${b.collection_date}. The accountant opens the financial year under Accounting > Close & statements.`);
+    if (!period) throw new UserError(`The parish books have no accounting period for ${b.collection_date}. The accountant opens the financial year under Accounting > Month-end close.`);
     if (period.status !== "open") throw new UserError(`${period.name} is closed in the parish books.`);
     const lines = await tx<{ code: string; name: string; fund_code: string | null; method: string; amount_minor: string }[]>`
       SELECT c.code, c.name, c.fund_code, l.method, l.amount_minor::text FROM collection_lines l JOIN collection_categories c ON c.id = l.category_id

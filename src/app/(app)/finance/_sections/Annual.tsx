@@ -50,7 +50,7 @@ export async function AnnualSection({ fe, year }: { fe?: string; year?: string }
   const y = years.includes(Number(year)) ? Number(year) : now;
   const base = "/finance/budgets", head = <><BooksPicker entities={entities} current={entity} base={base} tab="annual" extra={year ? `&year=${year}` : ""} />
     <SectionIntro text="Plan income and spending for the year. The amount is spread evenly over the months; once approved, expense budgets also become the monthly limits for spending requests." /></>;
-  if (!y) return <div className="space-y-5">{head}<Card><p className="text-sm text-ink/70">{entity.name} has no financial year yet. The accountant opens one under Accounts &gt; Close &amp; statements.</p></Card></div>;
+  if (!y) return <div className="space-y-5">{head}<Card><p className="text-sm text-ink/70">{entity.name} has no financial year yet. The accountant opens one under Accounts &gt; Month-end close.</p></Card></div>;
   const months = periods.filter((p) => p.fiscal_year === y);
   const canCreate = may("finance.budget.create");
   const d = await run(async (tx) => ({ rows: await annualBudgets(tx, entity.id, y),

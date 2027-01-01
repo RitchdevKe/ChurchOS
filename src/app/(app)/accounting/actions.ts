@@ -291,7 +291,7 @@ export async function saveJournal(entityId: string, journalId: string | null, _:
     await entity(tx, ctx.principal, entityId, "accounting.journal.create");
     await checkLineRefs(tx, entityId, checked.lines);
     const period = await periodFor(tx, entityId, v.journalDate);
-    if (!period) throw new UserError(`No accounting period covers ${v.journalDate}. Open the financial year under Close & statements > Periods.`);
+    if (!period) throw new UserError(`No accounting period covers ${v.journalDate}. Open the financial year under Month-end close > Periods.`);
     if (period.status !== "open" && v.intent === "submit") throw new UserError(`${period.name} is closed. Date the journal in an open period.`);
     if (journalId) {
       const j = await journalEntity(tx, journalId);

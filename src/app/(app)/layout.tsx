@@ -19,7 +19,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   // The menu lists only what this person can open, to keep it short on a phone;
   // the pages themselves still enforce permissions on the server.
-  const nav = menuFor((m, s) => canAccessModule(p, m.permPrefix) && (!s.permission || can(p, s.permission)));
+  const nav = menuFor((m, s) => s.everyone || canAccessModule(p, m.permPrefix) && (!s.permission || can(p, s.permission)));
   const counts = await withTenant({ tenantId: ctx.tenant.id, userId: ctx.user.id }, (tx) => noticeCounts(tx, ctx.user.id));
 
   // Scope label for the header: whole diocese, or the assigned units.

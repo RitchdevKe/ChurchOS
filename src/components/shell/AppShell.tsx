@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { BottomNav } from "./BottomNav";
 import { Header } from "./Header";
 import { NoticePopup, useNotices } from "./NoticePopup";
+import { QuickTabs } from "./QuickTabs";
 import { Sidebar } from "./Sidebar";
 import type { NavGroup, ShellCounts, ShellTenant, ShellUser } from "./types";
 
@@ -42,8 +43,11 @@ export function AppShell({
       <Header tenant={tenant} user={user} unread={live.unread} onToggle={() => setOpen((v) => !v)} sidebarOpen={open} />
       <div className="flex items-start">
         {open && !wide && <button type="button" aria-label="Close menu" onClick={closeOnPhone} className="fixed inset-0 z-10 bg-ocean-950/50" />}
-        <Sidebar nav={nav} user={user} open={open} signOut={signOut} onNavigate={closeOnPhone} counts={live} canRequest={canRequest} hasDesk={hasDesk} />
-        <main className="min-w-0 flex-1 px-4 pb-28 pt-4 sm:px-6 sm:pt-5 lg:pb-6">{children}</main>
+        <Sidebar nav={nav} user={user} open={open} signOut={signOut} onNavigate={closeOnPhone} waiting={live.waiting} />
+        <main className="min-w-0 flex-1 px-4 pb-28 pt-4 sm:px-6 sm:pt-5 lg:pb-6">
+          <QuickTabs waiting={live.waiting} unread={live.unread} canRequest={canRequest} hasDesk={hasDesk} />
+          {children}
+        </main>
       </div>
       <BottomNav waiting={live.waiting} canRequest={canRequest} menuOpen={open && !wide} onMenu={() => setOpen((v) => !v)} onNavigate={closeOnPhone} />
       {popup && <NoticePopup notice={popup} onLater={dismiss} />}

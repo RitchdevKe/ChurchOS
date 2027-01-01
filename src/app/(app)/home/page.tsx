@@ -12,7 +12,7 @@ import { ServiceCards } from "@/components/ServiceCards";
 import { ApprovalList } from "@/components/ApprovalList";
 import { TripCards } from "@/components/TripCards";
 
-export const metadata = { title: "Home" };
+export const metadata = { title: "Quick stats · Dashboard" };
 
 type Tile = { href: string; label: string; icon: LucideIcon; show: boolean; count?: number };
 

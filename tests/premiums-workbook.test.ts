@@ -108,5 +108,11 @@ it("the sidebar marks the page a record belongs to", () => {
   expect(currentHref(nav, "/fleet/vehicles/abc")).toBe("/fleet");
   expect(currentHref(nav, "/fleet/trips/abc")).toBe("/fleet/logistics");
   expect(currentHref(nav, "/fleet/insurance")).toBe("/fleet/insurance");
-  expect(currentHref(nav, "/home")).toBeNull();
+  expect(currentHref(nav, "/home")).toBe("/home");
+  expect(currentHref(nav, "/requests/desk")).toBe("/home");
+  expect(currentHref(nav, "/dashboard")).toBe("/dashboard");
+  expect(currentHref(nav, "/nowhere")).toBeNull();
+  // Everyone has Quick stats, even with no permissions at all.
+  expect(menuFor((_, s) => !!s.everyone)).toMatchObject([{ id: "dashboard", links: [{ label: "Quick stats", href: "/home" }] }]);
+  expect(nav[0]).toMatchObject({ label: "Dashboard", links: [{ label: "Quick stats" }, { label: "Overview" }] });
 });
