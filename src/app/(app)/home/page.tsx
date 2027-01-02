@@ -11,6 +11,7 @@ import { SERVICE, listService } from "@/lib/requests/service";
 import { ServiceCards } from "@/components/ServiceCards";
 import { ApprovalList } from "@/components/ApprovalList";
 import { TripCards } from "@/components/TripCards";
+import { PageHeader } from "@/components/ui";
 
 export const metadata = { title: "Quick stats · Dashboard" };
 
@@ -26,8 +27,6 @@ export default async function Page() {
     trips: canRequest ? await listTrips(tx, p, { mine: true, limit: 3 }) : [],
     asked: canAsk ? await listService(tx, p, { mine: true, limit: 3 }) : [],
   }));
-  const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: ctx.tenant.timezone, hour: "2-digit", hourCycle: "h23" }).format(new Date()));
-  const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   const tiles: Tile[] = [
     { href: "/requests/vehicle", label: "Request a vehicle", icon: CarFront, show: canRequest },
     { href: "/requests/service/new", label: "Ask a department", icon: Send, show: canAsk },
@@ -50,12 +49,7 @@ export default async function Page() {
   ];
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <header className="rounded-3xl bg-ocean px-5 py-5 text-white">
-        <p className="text-sm text-ice/85">{greeting}</p>
-        <h1 className="text-xl font-extrabold sm:text-2xl">{ctx.user.displayName}</h1>
-        <p className="mt-2 text-sm text-ice/85">{approvals.length
-          ? `${approvals.length} ${approvals.length === 1 ? "item is" : "items are"} waiting for your approval.` : "Nothing is waiting for your approval."}</p>
-      </header>
+      <PageHeader title="Quick stats" />
 
       <nav aria-label="Quick actions">
         <ul className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 sm:gap-3 lg:grid-cols-6">

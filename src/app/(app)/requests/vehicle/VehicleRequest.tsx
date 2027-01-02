@@ -48,7 +48,7 @@ export function VehicleRequest({ units, departAt, returnAt }: { units: { id: str
         <p role="status" className="mt-2 text-ink/75">{sent.ok}</p>
         <div className="mt-6 grid gap-2">
           <Link href="/requests" className={btnPrimary}>See my requests</Link>
-          <Link href="/home" className={btnGhost}>Back to home</Link>
+          <Link href="/home" className={btnGhost}>Back to Quick stats</Link>
         </div>
       </div>
     );

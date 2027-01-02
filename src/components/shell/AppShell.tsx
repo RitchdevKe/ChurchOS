@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { BackLink, useOrigin } from "./BackLink";
 import { BottomNav } from "./BottomNav";
 import { Header } from "./Header";
 import { NoticePopup, useNotices } from "./NoticePopup";
@@ -37,19 +38,22 @@ export function AppShell({
     query.addEventListener("change", apply);
     return () => query.removeEventListener("change", apply);
   }, []);
+  const { origin, viaMenu } = useOrigin();
   const closeOnPhone = () => { if (!wide) setOpen(false); };
+  const leave = (e: React.MouseEvent<HTMLAnchorElement>) => { viaMenu(e); closeOnPhone(); };
   return (
     <div className="min-h-screen">
       <Header tenant={tenant} user={user} unread={live.unread} onToggle={() => setOpen((v) => !v)} sidebarOpen={open} />
       <div className="flex items-start">
         {open && !wide && <button type="button" aria-label="Close menu" onClick={closeOnPhone} className="fixed inset-0 z-10 bg-ocean-950/50" />}
-        <Sidebar nav={nav} user={user} open={open} signOut={signOut} onNavigate={closeOnPhone} waiting={live.waiting} />
+        <Sidebar nav={nav} user={user} open={open} signOut={signOut} onNavigate={leave} waiting={live.waiting} />
         <main className="min-w-0 flex-1 px-4 pb-28 pt-4 sm:px-6 sm:pt-5 lg:pb-6">
+          <BackLink origin={origin} />
           <QuickTabs waiting={live.waiting} unread={live.unread} canRequest={canRequest} hasDesk={hasDesk} />
           {children}
         </main>
       </div>
-      <BottomNav waiting={live.waiting} canRequest={canRequest} menuOpen={open && !wide} onMenu={() => setOpen((v) => !v)} onNavigate={closeOnPhone} />
+      <BottomNav home={nav[0].links[0]} waiting={live.waiting} canRequest={canRequest} menuOpen={open && !wide} onMenu={() => setOpen((v) => !v)} onNavigate={leave} />
       {popup && <NoticePopup notice={popup} onLater={dismiss} />}
     </div>
   );

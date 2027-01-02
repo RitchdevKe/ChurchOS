@@ -22,7 +22,7 @@ export function Header({
           <Menu className="h-5 w-5" />
         </button>
 
-        <Link href="/home" className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+        <Link href="/" className="flex min-w-0 items-center gap-2.5 sm:gap-3">
           {tenant.logoUrl
             // eslint-disable-next-line @next/next/no-img-element
             ? <img src={tenant.logoUrl} alt="" width={40} height={40} className="h-10 w-10 rounded-xl bg-white object-contain p-0.5 ring-2 ring-mint/60" />

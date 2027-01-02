@@ -246,7 +246,7 @@ export const MENU: ModuleDef[] = MODULES.filter((m) => !m.retired)
 type MenuEntry = { page: string; label?: string; also?: string[] };
 export const MENU_GROUPS: { id: string; label: string; icon: string; entries: MenuEntry[] }[] = [
   { id: "dashboard", label: "Dashboard", icon: "LayoutDashboard", entries: [
-    { page: "dashboard/quick-stats", also: ["/requests", "/approvals", "/notifications"] }, { page: "dashboard/" }] },
+    { page: "dashboard/" }, { page: "dashboard/quick-stats", also: ["/requests", "/approvals", "/notifications"] }] },
   { id: "vehicles", label: "Vehicles", icon: "Truck", entries: [
     { page: "fleet/", label: "Vehicle register" }, { page: "fleet/insurance" }, { page: "fleet/logistics", also: ["/fleet/trips"] }, { page: "fleet/upkeep" }] },
   { id: "money", label: "Money", icon: "Wallet", entries: [

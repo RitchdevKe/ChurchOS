@@ -129,34 +129,3 @@ export function ownActivity(tx: Tx, userId: string) {
 }
 
 export const submissionStatuses = ["submitted", "returned", "verified", "posted"];
-
-export async function overviewTotals(tx: Tx, p: Principal, today: string) {
-  const { month, year, week } = overviewDates(today);
-  const [months, categories, [expenses], [requests], [queue], submissions, structure, funds] = await Promise.all([
-    tx<{ month: string; amount: string; posted: string }[]>`
-      SELECT to_char(day, 'YYYY-MM') AS month, sum(amount)::text AS amount,
-             coalesce(sum(amount) FILTER (WHERE status = 'posted'), 0)::text AS posted
-        FROM (${collectionRecords(tx, p, today, year, confirmed)}) b GROUP BY 1 ORDER BY 1`,
-    tx<{ label: string; amount: string }[]>`
-      SELECT category AS label, sum(amount)::text AS amount
-        FROM (${categoryRecords(tx, p, today, month)}) c
-       GROUP BY category_id, category ORDER BY sum(amount) DESC, category`,
-    tx<{ amount: string; count: number }[]>`
-      SELECT coalesce(sum(amount), 0)::text AS amount, count(*)::int AS count
-        FROM (${expenseJournals(tx, p, today, month)}) j`,
-    tx<{ amount: string; count: number }[]>`
-      SELECT coalesce(sum(amount), 0)::text AS amount, count(*)::int AS count FROM (${openRequests(tx, p)}) r`,
-    tx<{ submitted: number; returned: number; journals: number }[]>`
-      SELECT count(*) FILTER (WHERE status = 'submitted')::int AS submitted,
-             count(*) FILTER (WHERE status = 'returned')::int AS returned,
-             (SELECT count(*)::int FROM (${submittedJournals(tx, p)}) j) AS journals
-        FROM (${collectionRecords(tx, p, today, null, collectionQueue)}) b`,
-    tx<{ unit_id: string; unit: string; id: string | null; status: string | null }[]>`
-      SELECT * FROM (${outstationSubmissions(tx, p, today, week)}) s ORDER BY unit, unit_id LIMIT 8`,
-    tx<{ kind: string; count: number }[]>`
-      SELECT kind, count(*)::int AS count FROM (${visibleUnits(tx, p)}) o GROUP BY kind`,
-    tx<{ restriction: string; count: number }[]>`
-      SELECT restriction, count(*)::int AS count FROM (${visibleFunds(tx, p)}) f GROUP BY restriction`,
-  ]);
-  return { months, categories, expenses, requests, queue, submissions, structure, funds };
-}

@@ -2,15 +2,17 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CirclePlus, ClipboardList, House, Menu, SquareCheckBig, type LucideIcon } from "lucide-react";
+import { CirclePlus, ClipboardList, LayoutDashboard, Menu, SquareCheckBig, type LucideIcon } from "lucide-react";
+import type { NavLink } from "./types";
 
 /** Phone bottom bar: the daily actions within reach of a thumb. */
-export function BottomNav({ waiting, canRequest, menuOpen, onMenu, onNavigate }: {
-  waiting: number; canRequest: boolean; menuOpen: boolean; onMenu: () => void; onNavigate: () => void;
+export function BottomNav({ home, waiting, canRequest, menuOpen, onMenu, onNavigate }: {
+  /** The first page in this person's menu: Overview, or Quick stats without the Dashboard. */
+  home: NavLink; waiting: number; canRequest: boolean; menuOpen: boolean; onMenu: () => void; onNavigate: (e: React.MouseEvent<HTMLAnchorElement>) => void;
 }) {
   const pathname = usePathname();
   const items: { href: string; label: string; icon: LucideIcon; count?: number; active: boolean }[] = [
-    { href: "/home", label: "Quick stats", icon: House, active: pathname === "/home" },
+    { href: home.href, label: home.label, icon: LayoutDashboard, active: pathname === home.href },
     ...(canRequest ? [
       { href: "/requests/new", label: "Request", icon: CirclePlus, active: ["/requests/new", "/requests/vehicle", "/requests/service/new"].includes(pathname) },
       { href: "/requests", label: "My requests", icon: ClipboardList, active: pathname === "/requests" },

@@ -8,7 +8,7 @@ import { loadPrincipal } from "@/lib/rbac/authz";
 import { listTrips } from "@/lib/fleet/ops-queries";
 import { canSignOff } from "@/lib/fleet/booking";
 import { premiumPosition, premiumRows } from "@/lib/fleet/premiums";
-import { currentHref } from "@/components/shell/nav";
+import { backTo, currentHref } from "@/components/shell/nav";
 import { menuFor } from "@/lib/modules";
 import type { SeedResult } from "../scripts/lib/seeder";
 import { freshDatabase } from "./fixtures";
@@ -114,5 +114,19 @@ it("the sidebar marks the page a record belongs to", () => {
   expect(currentHref(nav, "/nowhere")).toBeNull();
   // Everyone has Quick stats, even with no permissions at all.
   expect(menuFor((_, s) => !!s.everyone)).toMatchObject([{ id: "dashboard", links: [{ label: "Quick stats", href: "/home" }] }]);
-  expect(nav[0]).toMatchObject({ label: "Dashboard", links: [{ label: "Quick stats" }, { label: "Overview" }] });
+  expect(nav[0]).toMatchObject({ label: "Dashboard", links: [{ label: "Overview" }, { label: "Quick stats" }] });
+});
+
+it("back buttons lead to where someone set out from", () => {
+  const to = (path: string, origin: string | null) => backTo(path, origin)?.href ?? null;
+  expect(to("/dashboard", "/dashboard")).toBeNull();
+  expect(to("/home", "/home")).toBeNull();
+  // Request pages lead to Quick stats from its cards, the phone bar and the Overview alike.
+  for (const page of ["/requests/vehicle", "/requests/service/new"]) for (const from of ["/home", "/dashboard", null]) expect(to(page, from)).toBe("/home");
+  for (const tab of ["/requests", "/requests/desk", "/approvals", "/notifications"]) expect(to(tab, tab)).toBe("/home");
+  expect(to("/fleet/trips/abc", "/approvals")).toBe("/approvals");
+  expect(to("/requests/service/abc", "/requests/desk")).toBe("/requests/desk");
+  expect(to("/fleet", "/home")).toBe("/home");
+  expect(to("/fleet", null)).toBeNull();
+  expect(to("/fleet", "/elsewhere")).toBeNull();
 });

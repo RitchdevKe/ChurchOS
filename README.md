@@ -33,7 +33,10 @@ Phase 2 (vehicles and insurance) adds:
   and are not posted to the accounts. Policies from before migration 0024 have no due date and show as "Payments not tracked".
 - **Digital workbook** (Fleet > Trips & workbook): time, odometer and fuel level (eighths of a tank) when a vehicle leaves and returns, then a
   one-time sign-off by the requesting department's head (`fleet.trip.verify`), who cannot be the requester.
-- **Sidebar** grouped by the work people do (`MENU_GROUPS` in `src/lib/modules.ts`); a test keeps every page in it exactly once. Each module's pages are always listed below it. **Dashboard** holds Quick stats (`/home`, with My requests, Department desk, Approvals and Notifications as tabs) and Overview.
+- **Sidebar** grouped by the work people do (`MENU_GROUPS` in `src/lib/modules.ts`); a test keeps every page in it exactly once. Each module's pages are always listed below it. **Dashboard** holds Overview, where everyone lands after signing in, and Quick stats (`/home`, with My requests,
+  Department desk, Approvals and Notifications as tabs; also the landing page for anyone without the Dashboard). Back buttons return to the page a person set out from.
+- **Overview** (`src/lib/dashboard-pulse.ts`): decisions waiting, cash, collections, money owed both ways, what needs attention, what is due in 30 days, vehicles out and
+  priests. Figures count back from today, not from the 1st. Each panel needs its module's permission and can be hidden per role under Settings > Widgets.
 
 Phase 3 (priests' portal, clergy status, allowances) adds:
 

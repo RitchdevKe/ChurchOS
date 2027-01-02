@@ -5,20 +5,20 @@ import type { Tx } from "@/lib/db";
  * display preference only: every widget still loads data through the
  * user's own permissions and scope.
  */
-export type WidgetDef = { code: string; label: string; description: string; category: "Overview" | "Finance" | "Workflow" | "My account" };
+export type WidgetDef = { code: string; label: string; description: string; category: "Overview" | "Finance" | "Operations" };
 
 export const WIDGETS: WidgetDef[] = [
-  { code: "kpi-structure", label: "Structure KPI", description: "Parishes, outstations and deaneries in scope", category: "Overview" },
-  { code: "kpi-collections", label: "Collections this month", description: "Verified and posted collection batches this month", category: "Finance" },
-  { code: "kpi-remittances", label: "Posted expenses this month", description: "Net expense debits in posted journals this month", category: "Finance" },
-  { code: "kpi-awaiting", label: "Open expense requests", description: "Requests with funds reserved", category: "Workflow" },
-  { code: "chart-collections", label: "Collections this year", description: "Monthly confirmed and posted collections", category: "Finance" },
-  { code: "chart-categories", label: "Collections by category", description: "Share of Sunday, tithe, harvest and other collections", category: "Finance" },
-  { code: "submissions", label: "Submission status", description: "This week's submission state per outstation", category: "Workflow" },
-  { code: "fund-mix", label: "Fund mix", description: "Unrestricted, designated and restricted funds in scope", category: "Finance" },
-  { code: "priority-actions", label: "Workflow queues", description: "Batches to verify or correct and journals awaiting approval", category: "Workflow" },
-  { code: "my-roles", label: "Your roles and scope", description: "The user's active roles and where they apply", category: "My account" },
-  { code: "my-activity", label: "Your recent activity", description: "The user's last actions from the audit trail", category: "My account" },
+  { code: "attention", label: "Needs attention", description: "Late vehicles, lapsed insurance and licences, overdue bills and invoices, books with no open month", category: "Overview" },
+  { code: "coming-up", label: "Coming up", description: "Trips, renewals, due dates and priests' returns in the next 30 days", category: "Overview" },
+  { code: "kpi-cash", label: "Cash and bank", description: "Cash, bank and M-Pesa balances in the books", category: "Finance" },
+  { code: "kpi-collections", label: "Collections, last 30 days", description: "Verified and posted collections, against the 30 days before", category: "Finance" },
+  { code: "kpi-owed", label: "Owed to us", description: "Unpaid customer invoices and how much is overdue", category: "Finance" },
+  { code: "kpi-bills", label: "We owe", description: "Unpaid bills and how much is overdue", category: "Finance" },
+  { code: "chart-money", label: "Money in and out", description: "Posted income and expenses for the last six months", category: "Finance" },
+  { code: "chart-categories", label: "Collections by type", description: "Sunday, tithe, harvest and other collections in the last 30 days", category: "Finance" },
+  { code: "fleet-today", label: "Vehicles now", description: "Vehicles in use, out now and insured", category: "Operations" },
+  { code: "submissions", label: "Outstations this week", description: "Which outstations have sent this week's collection", category: "Operations" },
+  { code: "clergy-status", label: "Priests", description: "How many priests are in ministry, studying, on leave or retired", category: "Operations" },
 ];
 
 export const WIDGET_CATEGORIES = [...new Set(WIDGETS.map((w) => w.category))];

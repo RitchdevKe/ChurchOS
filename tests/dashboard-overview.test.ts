@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { closeSql, withTenant } from "@/lib/db";
-import { collectionRecords, confirmed, expenseJournals, openRequests, overviewDates, overviewTotals } from "@/lib/dashboard-overview";
+import { collectionRecords, confirmed, expenseJournals, openRequests, overviewDates } from "@/lib/dashboard-overview";
+import { HORIZON, pulse } from "@/lib/dashboard-pulse";
+import { addDays } from "@/lib/finance/calc";
 import { loadPrincipal } from "@/lib/rbac/authz";
 import { kpiGroups, kpiRecords, kpiTotals } from "@/lib/dashboard-kpis";
 import { readQueue } from "@/lib/dashboard-queues";
@@ -20,14 +22,18 @@ describe("live Overview and source records", () => {
       const [b] = await tx<{ day: string }[]>`
         SELECT (date_trunc('month', collection_date) + interval '1 month - 1 day')::date::text AS day
           FROM collection_batches WHERE status = 'posted' LIMIT 1`;
-      const totals = await overviewTotals(tx, p, b.day);
+      const d = await pulse(tx, p, b.day), from = addDays(b.day, 1 - HORIZON);
       const batches = await tx<{ amount: string; status: string }[]>`
         SELECT amount::text, status
-          FROM (${collectionRecords(tx, p, b.day, overviewDates(b.day).month, confirmed)}) b`;
-      const month = totals.months.find((r) => r.month === b.day.slice(0, 7));
+          FROM (${collectionRecords(tx, p, b.day, from, confirmed)}) b`;
       expect(batches.map((row) => row.status).sort()).toEqual(["posted", "verified"]);
-      expect(month).toMatchObject({ amount: "8795000", posted: "3280000" });
-      expect(totals.categories.reduce((sum, row) => sum + BigInt(row.amount), 0n)).toBe(8795000n);
+      const sum = batches.reduce((a, row) => a + BigInt(row.amount), 0n);
+      expect(sum).toBe(8795000n);
+      expect(d.collections!.now).toBe(sum);
+      expect(d.collections!.categories.reduce((a, row) => a + row.amount, 0n)).toBe(sum);
+      // A month later it is the amount to compare with: nothing empties on the 1st.
+      const later = await pulse(tx, p, addDays(b.day, HORIZON));
+      expect(later.collections).toMatchObject({ now: 0n, before: sum });
     });
   });
 
@@ -36,20 +42,20 @@ describe("live Overview and source records", () => {
       const p = await loadPrincipal(tx, diocese.id, diocese.users.finSJ);
       const [period] = await tx<{ end: string }[]>`
         SELECT p.end_date::text AS end FROM expense_budgets b JOIN accounting_periods p ON p.id = b.period_id`;
-      const totals = await overviewTotals(tx, p, period.end);
-      expect(totals.requests).toEqual({ amount: "1200000", count: 1 });
-      const [request] = await tx`SELECT * FROM (${openRequests(tx, p)}) r`;
+      const d = await pulse(tx, p, period.end);
+      const requests = await tx`SELECT * FROM (${openRequests(tx, p)}) r`, [request] = requests;
+      expect(requests).toHaveLength(1);
       expect(request).toMatchObject({ label: "Water pump electricity top-up", owner: "Grace Achieng" });
       const entries = await tx<{ amount: string; memo: string }[]>`
         SELECT amount::text, memo FROM (${expenseJournals(tx, p, period.end, overviewDates(period.end).month)}) j`;
       expect(entries).toContainEqual({ amount: "2284000", memo: "KPLC and water bills paid" });
-      expect(entries.reduce((sum, row) => sum + BigInt(row.amount), 0n)).toBe(BigInt(totals.expenses.amount));
+      expect(entries.reduce((sum, row) => sum + BigInt(row.amount), 0n)).toBe(d.flow!.at(-1)!.expense);
+      expect(d.flow).toHaveLength(6);
 
       const kambi = await loadPrincipal(tx, diocese.id, diocese.users.kambi);
-      const limited = await overviewTotals(tx, kambi, period.end);
-      expect(limited.expenses.count).toBe(0);
-      expect(limited.requests.count).toBe(0);
-      expect(limited.submissions.map((row) => row.unit_id)).toEqual([diocese.units.kambi]);
+      const limited = await pulse(tx, kambi, period.end);
+      expect(limited).toMatchObject({ cash: null, flow: null, receivable: null, payable: null, clergy: null });
+      expect(limited.collections!.submissions.map((row) => row.unit_id)).toEqual([diocese.units.kambi]);
     });
   });
 
@@ -123,6 +129,40 @@ describe("live Overview and source records", () => {
       const noHealth = { ...admin, grants: admin.grants.filter((g) => g.permission !== "welfare.health.view") };
       const welfare = await readQueue(tx, noHealth, "approvals", today, "welfare", 1);
       expect(welfare.rows.some((row) => row.detail === "Health expense")).toBe(false);
+    });
+  });
+
+  it("shows cash as the books have it, and only what each person may see", async () => {
+    const today = todayIn("Africa/Nairobi");
+    await withTenant({ tenantId: diocese.id }, async (tx) => {
+      const p = await loadPrincipal(tx, diocese.id, diocese.users.dfa), d = await pulse(tx, p, today);
+      const [ledger] = await tx<{ v: string }[]>`SELECT sum(l.debit_minor - l.credit_minor)::text AS v FROM journal_lines l JOIN journals j ON j.id = l.journal_id JOIN ledger_accounts a ON a.id = l.account_id
+        WHERE j.status = 'posted' AND a.subtype IN ('bank','cash','mobile_money') AND j.journal_date <= ${today}::date`;
+      expect(d.cash!.now).toBe(BigInt(ledger.v));
+      const days = d.upcoming.map((u) => u.date);
+      expect(days).toEqual([...days].sort());
+      expect(days.every((x) => x >= today && x <= addDays(today, HORIZON))).toBe(true);
+      const urgent = d.attention.map((a) => a.urgent);
+      expect(urgent).toEqual([...urgent].sort((a, b) => Number(b) - Number(a)));
+      const noCover = { ...p, grants: p.grants.filter((g) => g.permission !== "fleet.insurance.view") }, e = await pulse(tx, noCover, today);
+      expect(e.fleet!.covered).toBeNull();
+      expect([...e.attention, ...e.upcoming].some((x) => x.key === "uninsured" || x.key.startsWith("policy-"))).toBe(false);
+      const none = await pulse(tx, { ...p, grants: p.grants.filter((g) => g.permission === "dashboard.dashboard.view") }, today);
+      expect(none).toMatchObject({ cash: null, flow: null, collections: null, receivable: null, payable: null, clergy: null, fleet: null, attention: [], upcoming: [] });
+    });
+  });
+
+  it("warns about lapsed insurance, late vehicles and books with no open month", async () => {
+    await withTenant({ tenantId: diocese.id }, async (tx) => {
+      const p = await loadPrincipal(tx, diocese.id, diocese.users.dfa);
+      // Five years on, every policy has lapsed and no month is open.
+      const far = `${Number(todayIn("Africa/Nairobi").slice(0, 4)) + 5}-06-15`, d = await pulse(tx, p, far, new Date(`${far}T09:00:00Z`));
+      const uninsured = d.attention.find((a) => a.key === "uninsured")!;
+      expect(uninsured).toMatchObject({ urgent: true, href: "/fleet/insurance" });
+      expect(d.fleet!.covered).toBe(0);
+      expect(d.attention.filter((a) => a.area === "books")).toHaveLength(2);
+      expect(d.fleet!.trips.every((t) => t.late)).toBe(true);
+      expect(d.attention.some((a) => a.key === "late")).toBe(d.fleet!.trips.length > 0);
     });
   });
 });

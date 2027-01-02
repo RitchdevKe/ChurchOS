@@ -11,7 +11,7 @@ import type { NavGroup, ShellUser } from "./types";
 /** Sidebar: each module with its pages always listed below it. */
 export function Sidebar({
   nav, user, open, signOut, onNavigate, waiting,
-}: { /** Approvals waiting for this person, shown on Quick stats. */ waiting: number; nav: NavGroup[]; user: ShellUser; open: boolean; signOut: () => Promise<void>; onNavigate: () => void }) {
+}: { /** Approvals waiting for this person, shown on Quick stats. */ waiting: number; nav: NavGroup[]; user: ShellUser; open: boolean; signOut: () => Promise<void>; onNavigate: (e: React.MouseEvent<HTMLAnchorElement>) => void }) {
   const current = currentHref(nav, usePathname());
   const list = useRef<HTMLElement>(null);
   // The list is longer than the screen: keep the current page in view without moving the page itself.
