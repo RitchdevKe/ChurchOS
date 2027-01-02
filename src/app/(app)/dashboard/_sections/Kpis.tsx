@@ -17,6 +17,7 @@ export default async function Kpis({ group, navigation }: { group: KpiGroup; nav
     kpiTotals(tx, ctx.principal, group, today, ctx.tenant.timezone));
   return (
     <div className="space-y-5">
+      <div className="[&>nav]:mb-0">{navigation}</div>
       <Card title={group === "financial" ? "Financial KPIs" : "Operational KPIs"}
         actions={<span className="text-xs font-semibold text-ink/70">As of {fmtDate(today)}</span>}>
         {items.length ? (
@@ -40,7 +41,6 @@ export default async function Kpis({ group, navigation }: { group: KpiGroup; nav
           </div>
         ) : <p className="text-sm text-ink/70">No KPI records are available for your permissions.</p>}
       </Card>
-      <div className="[&>nav]:mb-0">{navigation}</div>
     </div>
   );
 }

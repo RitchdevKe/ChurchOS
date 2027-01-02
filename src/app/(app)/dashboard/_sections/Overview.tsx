@@ -112,13 +112,6 @@ export default async function OverviewSection({ navigation }: { navigation?: Rea
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="space-y-5">
-          {show("attention") && (
-            <Card title="Needs attention">
-              {d.attention.length ? <ul className="-mx-2">{d.attention.map((a) => (
-                <Row key={a.key} href={a.href} icon={a.urgent ? TriangleAlert : AREA[a.area]} title={a.title} detail={a.detail} urgent={a.urgent} end={a.urgent ? <Badge tone="amber">Urgent</Badge> : undefined} />))}</ul>
-                : <p className="flex items-center gap-2 text-sm font-semibold text-ink/80"><CircleCheck aria-hidden className="h-5 w-5 text-mint-600" />All clear. Nothing is late or expired.</p>}
-            </Card>
-          )}
           {show("chart-money") && d.flow && (
             <Card title="Money in and out">
               {lastBusy >= 0 ? <MoneyFlow data={flow} start={lastBusy} /> : <p className="text-sm text-ink/70">Nothing has been posted in the last six months.</p>}
@@ -131,6 +124,13 @@ export default async function OverviewSection({ navigation }: { navigation?: Rea
             <Card title={`Collections by type, last ${HORIZON} days`}>
               {categories.length ? <Bars rows={categories} /> : <p className="text-sm text-ink/70">No verified collections since {fmtDate(c.from)}.</p>}
               {(c.categories.length > 5) && <Link href="/finance/collections" className={MORE}>{c.categories.length - 5} more</Link>}
+            </Card>
+          )}
+          {show("attention") && (
+            <Card title="Needs attention">
+              {d.attention.length ? <ul className="-mx-2">{d.attention.map((a) => (
+                <Row key={a.key} href={a.href} icon={a.urgent ? TriangleAlert : AREA[a.area]} title={a.title} detail={a.detail} urgent={a.urgent} end={a.urgent ? <Badge tone="amber">Urgent</Badge> : undefined} />))}</ul>
+                : <p className="flex items-center gap-2 text-sm font-semibold text-ink/80"><CircleCheck aria-hidden className="h-5 w-5 text-mint-600" />All clear. Nothing is late or expired.</p>}
             </Card>
           )}
         </div>
